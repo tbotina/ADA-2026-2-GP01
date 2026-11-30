@@ -1,0 +1,17 @@
+espacio,C,por_brazo,B,algoritmo,identifica,arrepentimiento,p_mejor,brecha_minima,cota_uniforme,cota_karnin
+144 (sin temperatura),144,10,1440,uniforme,0.05,0.1287,0.488,0.048,1.0,1.0
+144 (sin temperatura),144,10,1440,eliminacion,0.09,0.1164,0.488,0.048,1.0,1.0
+144 (sin temperatura),144,20,2880,uniforme,0.09,0.11352,0.488,0.048,1.0,1.0
+144 (sin temperatura),144,20,2880,eliminacion,0.36,0.0498,0.488,0.048,1.0,1.0
+144 (sin temperatura),144,50,7200,uniforme,0.29,0.06264,0.488,0.048,1.0,1.0
+144 (sin temperatura),144,50,7200,eliminacion,0.66,0.01854,0.488,0.048,1.0,1.0
+144 (sin temperatura),144,100,14400,uniforme,0.46,0.03894,0.488,0.048,1.0,1.0
+144 (sin temperatura),144,100,14400,eliminacion,0.93,0.00354,0.488,0.048,1.0,1.0
+432 (con temperatura),432,10,4320,uniforme,0.01,0.1062,0.566,0.006,1.0,1.0
+432 (con temperatura),432,10,4320,eliminacion,0.06,0.05454,0.566,0.006,1.0,1.0
+432 (con temperatura),432,20,8640,uniforme,0.07,0.08658,0.566,0.006,1.0,1.0
+432 (con temperatura),432,20,8640,eliminacion,0.1,0.03168,0.566,0.006,1.0,1.0
+432 (con temperatura),432,50,21600,uniforme,0.06,0.0621,0.566,0.006,1.0,1.0
+432 (con temperatura),432,50,21600,eliminacion,0.33,0.01032,0.566,0.006,1.0,1.0
+432 (con temperatura),432,100,43200,uniforme,0.17,0.0417,0.566,0.006,1.0,1.0
+432 (con temperatura),432,100,43200,eliminacion,0.46,0.00666,0.566,0.006,1.0,1.0

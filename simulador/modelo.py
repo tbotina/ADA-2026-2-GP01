@@ -164,6 +164,23 @@ def instancia_base(semilla=SEMILLA_BASE):
     return generar(K_BASE, N_BASE, RHO_BASE, semilla)
 
 
+NIVELES_TEMPERATURA = 3
+
+
+def con_temperatura(instancia, semilla, niveles=NIVELES_TEMPERATURA, prob_regla=PROB_REGLA_BASE):
+    """Variante del enunciado (§2.5): la temperatura como una categoría más, con `niveles` opciones.
+
+    Conserva las categorías, las instancias y el universo de reglas, y agrega una última categoría
+    cuyas opciones satisfacen cada regla con probabilidad `prob_regla`, como las demás. Con la
+    instancia base queda $|C| = 144 \\cdot 3 = 432$. Como la cobertura es una unión, agregar una
+    categoría nunca empeora el óptimo.
+    """
+    azar = random.Random(semilla)
+    temperatura = tuple(sum(1 << r for r in range(instancia.rho) if azar.random() < prob_regla)
+                        for _ in range(niveles))
+    return instancia._replace(opciones=instancia.opciones + (temperatura,))
+
+
 def desde_3sat(clausulas, variables):
     """Reducción del enunciado (§2.3.2): de una fórmula 3-CNF a una instancia del modelo.
 
