@@ -1,25 +1,30 @@
-# Manual técnico — Solución base del Proyecto Oráculo (ADAG1)
+# Manual técnico — Proyecto Oráculo (ADAG1)
 
 | | |
 |---|---|
 | **Curso** | Análisis y Diseño de Algoritmos · 2026-B · Universidad de Caldas |
 | **Subproyecto** | 1 — Proyecto Oráculo: configuración de prompt con un oráculo |
 | **Grupo** | ADAG1 · **Integrante:** Tania Botina |
-| **Versión** | Primera entrega, solución base (semana 2), rama `main` de https://github.com/tbotina/ADA-2026-2-GP01 |
+| **Versión** | Entrega final (9 de diciembre de 2026), rama `main` de https://github.com/tbotina/ADA-2026-2-GP01 |
 
-Este manual explica cómo está construida la solución base y cómo reproducir su ejecución. El planteamiento formal, la prueba de NP-dureza y el análisis de muestreo están en el informe. Para una vista rápida del repositorio, ver el [README](README.md).
+Este manual explica cómo está construida la solución y cómo reproducir cada resultado. El planteamiento formal, las demostraciones (NP-dureza, función de eficiencia del exacto, cotas de la heurística y de la Parte 2) y la discusión de los experimentos están en el informe. Para una vista rápida del repositorio, ver el [README](README.md). La versión del manual de la primera entrega está en el historial de git (commit `1a38f38`).
 
-**Estado:** solución base, todavía no terminada. Lo que falta está en la §5.4.
+La solución tiene dos mitades que comparten algoritmos:
+
+- **Simulador** (`simulador/`): el modelo común del enunciado (Definición 2.2.1) en Python puro, sin GPU. Ahí corren todos los algoritmos con el óptimo conocido, y de ahí salen los experimentos.
+- **Oráculo real** (`notebooks/`, `busqueda/`): el modelo de lenguaje del curso en Colab. Ahí corren los algoritmos que solo necesitan consultar el valor de una configuración, y cada uno deja su `entrega.json` en `entregas/`.
 
 ## 1. Entorno
+
+### 1.1 Oráculo real (Google Colab)
 
 | Componente | Versión usada | Nota |
 |---|---|---|
 | Plataforma | Google Colab, GPU **NVIDIA Tesla T4** (15 GB) | La GPU es obligatoria: sin CUDA, `cargar_modelo` falla. |
-| Python | 3.13.16 | El de Colab en la corrida del 30–31 oct 2026. |
+| Python | 3.13.16 | El de Colab en las corridas de octubre y diciembre de 2026. |
 | torch | 2.11.0+cu130 | Viene preinstalado en Colab. |
 | transformers | 5.22.1 | Lo instala la celda 1. |
-| Modelo | `qwen17b` → `Qwen/Qwen3-1.7B`, fp16, 3.44 GB de VRAM | Se descarga de Hugging Face. |
+| Modelo | `qwen17b` → `Qwen/Qwen3-1.7B`, fp16, 3.44 GB de VRAM | Se descarga de Hugging Face. El mismo en todas las corridas. |
 | Sistema operativo | Linux de Colab | Probado solo ahí. |
 
 La celda 1 de cada notebook instala las **dependencias**:
@@ -29,75 +34,227 @@ La celda 1 de cada notebook instala las **dependencias**:
 - `spacy` con `en_core_web_sm`, `emoji`, `langdetect`, `immutabledict`;
 - un clon de `allenai/open-instruct`, de donde salen los verificadores de restricciones del oráculo.
 
-`pandas` y `matplotlib` ya vienen en Colab.
+`pandas` y `matplotlib` ya vienen en Colab. Los notebooks de búsqueda final y de recocido clonan además este repositorio (rama `entrega-final`, o `main` si no existe) para importar `simulador/` y `busqueda/`.
 
-**Sin GPU** corren las pruebas locales, en cualquier sistema operativo: `pruebas/probar_entrega.py` con Python ≥ 3.8 y solo la biblioteca estándar, y `pruebas/probar_busqueda.py` con pandas además.
+### 1.2 Simulador, experimentos y pruebas (cualquier computador)
+
+| Componente | Versión usada | Para qué |
+|---|---|---|
+| Python | ≥ 3.8; probado con 3.12.6 en Windows 11 | Todo lo de esta sección |
+| Biblioteca estándar | — | `simulador/`, `busqueda/`, 8 de las 12 suites de pruebas y los experimentos sin figura |
+| pandas | 2.2.3 | Las 4 suites que ejecutan celdas de los notebooks |
+| matplotlib | 3.9.2 | Las figuras de `experimentos/` y `figuras/generar_curva.py` |
+
+No hace falta GPU, Colab ni `oraculo.py`. En Windows, si la consola no muestra bien los caracteres como `→`, ejecutar con `PYTHONIOENCODING=utf-8`.
 
 ## 2. Arquitectura
 
 ```
 ADA-2026-2-GP01/
-├── entrega.json                     configuración entregada (grupo, semana, config)
+├── entrega.json                        configuración principal del grupo (grupo, semana, config)
+├── entregas/                           un entrega.json por algoritmo que corrió sobre el oráculo real
+│   ├── coordenadas.json                búsqueda por coordenadas (primera entrega)
+│   ├── uniforme.json · ucb1.json       reparto uniforme y su variante UCB1
+│   ├── eliminacion_sucesiva.json       eliminación sucesiva
+│   ├── eliminacion_sucesiva_temperatura.json   su variante con la temperatura como categoría
+│   └── recocido.json                   recocido simulado, variante del exacto
+├── simulador/                          modelo común del enunciado y algoritmos (sin GPU)
+│   ├── modelo.py                       instancias, Acc, generador con semilla, fuerza bruta, reducción desde 3-SAT
+│   ├── exacto.py                       backtracking con poda por cota superior (Parte 1)
+│   ├── heuristica.py                   búsqueda local por coordenadas y voraz (Parte 1)
+│   ├── recocido.py                     recocido simulado (variante de la Parte 1)
+│   ├── instancias.py                   contraejemplo del enunciado, generalizado
+│   └── ruidoso.py                      oráculo ruidoso con presupuesto B, reparto uniforme, UCB1, eliminación sucesiva y cotas (Parte 2)
+├── busqueda/
+│   └── consultas.py                    adaptador: el oráculo real con la interfaz del oráculo ruidoso
 ├── notebooks/
-│   ├── busqueda.ipynb               búsqueda documentada, con salidas
-│   ├── registro_evaluaciones.csv    las 90 configuraciones evaluadas
-│   └── evaluacion.ipynb             carga entrega.json y la evalúa, con salidas
-├── pruebas/
-│   ├── probar_entrega.py            pruebas de entrega.json y de coherencia (sin GPU)
-│   └── probar_busqueda.py           pruebas del algoritmo con oráculos falsos (sin GPU)
-├── figuras/
-│   ├── generar_curva.py             dibuja la curva desde el registro
-│   └── curva_busqueda.png           curva de la búsqueda
+│   ├── busqueda.ipynb                  búsqueda por coordenadas (primera entrega), con salidas
+│   ├── registro_evaluaciones.csv       las 90 configuraciones que evaluó esa búsqueda
+│   ├── busqueda_final.ipynb            reparto uniforme, UCB1, eliminación sucesiva y su variante sobre el oráculo real
+│   ├── busqueda_recocido.ipynb         recocido simulado sobre el oráculo real
+│   └── evaluacion.ipynb                carga todos los entrega.json y los evalúa
+├── experimentos/                       un script por experimento; resultados en experimentos/resultados/*.csv
+├── pruebas/                            12 suites, 210 pruebas (sin GPU)
+├── figuras/                            figuras del informe y del README
 ├── README.md · MANUAL_TECNICO.md
 └── oraculo.py · ayudas.py · datos_visibles.json · proyecto_oraculo.ipynb · README_curso.md   (del curso)
 ```
 
 | Archivo | Responsabilidad | Autor |
 |---|---|---|
-| `oraculo.py` | **Caja negra.** Arma el prompt a partir de la configuración, genera con el modelo, verifica las restricciones, guarda la caché y devuelve un `Resultado`. Se usa solo su API pública: `Oraculo`, `evaluar`, `validar`, `espacio`, `RANURAS` y `TEMPERATURAS` | Curso |
+| `oraculo.py` | **Caja negra.** Arma el prompt, genera con el modelo, verifica las restricciones, guarda la caché y devuelve un `Resultado`. Se usa solo su API pública: `Oraculo`, `evaluar`, `validar`, `espacio`, `RANURAS` y `TEMPERATURAS` | Curso |
 | `ayudas.py` | `cargar_modelo`, `cargar_datos`, `dividir`, `ver_prompt`, `curva` y `entrega` | Curso |
 | `datos_visibles.json` | 450 instancias: 100 de `busqueda`, 87 de `validacion` y 263 `descartada` | Curso |
-| `notebooks/busqueda.ipynb` | Búsqueda heurística de la configuración: fase 1, poda, fase 2, temperatura, validación y entrega (§3) | Grupo |
-| `notebooks/registro_evaluaciones.csv` | Una fila por configuración evaluada, en el orden en que se probó | Grupo, generado por la búsqueda |
-| `notebooks/evaluacion.ipynb` | Lee y valida `entrega.json`, y evalúa la configuración sobre el conjunto de prueba (validación) | Grupo |
-| `entrega.json` | Resultado entregado. Lo escribe `ayudas.entrega` en la sección 11 de la búsqueda | Grupo |
-| `pruebas/probar_entrega.py` | Validez de `entrega.json`, casos inválidos con resultado esperado y coherencia entre archivos | Grupo |
-| `pruebas/probar_busqueda.py` | Ejecuta el código de la búsqueda contra oráculos falsos con resultado conocido | Grupo |
+| `simulador/*.py` | Modelo común y algoritmos de las Partes 1 y 2 (§3.3 a §3.5) | Grupo |
+| `busqueda/consultas.py` | `ConsultasReales`: presupuesto $B$ en pares configuración–instancia sobre el oráculo real (§3.6.2) | Grupo |
+| `notebooks/*.ipynb` | Corridas sobre el oráculo real y evaluación (§3.6) | Grupo |
+| `entrega.json`, `entregas/*.json` | Resultados entregados. Los escribe `ayudas.entrega` | Grupo, generados por los notebooks |
+| `experimentos/*.py` | Experimentos con semilla fija sobre el simulador (§4.4) | Grupo |
+| `pruebas/*.py` | Pruebas sin GPU (§5.1) | Grupo |
 
 Los notebooks **descargan** `oraculo.py`, `ayudas.py` y `datos_visibles.json` del [repositorio del curso](https://github.com/DanielMelo404/Proyecto-Oraculo-AyD) al ejecutarse. Las copias de este repositorio están solo como referencia.
 
+**Dependencias entre módulos.** Los algoritmos de la Parte 2 no saben si hablan con el simulador o con el modelo de lenguaje: solo llaman `consultar`, `consultar_lote`, `restante` y `n`. Por eso el mismo código corre en los dos lados.
+
+```mermaid
+flowchart LR
+    M["simulador/modelo.py<br/>Instancia, aciertos, generar"] --> E["exacto.py<br/>backtracking"]
+    M --> H["heuristica.py<br/>busqueda_local, voraz"]
+    M --> R["recocido.py<br/>recocido_sobre"]
+    M --> I["instancias.py<br/>contraejemplo"]
+    M --> O["ruidoso.py<br/>OraculoRuidoso"]
+    O --> A["ruidoso.py<br/>reparto_uniforme, ucb1,<br/>eliminacion_sucesiva"]
+    C["busqueda/consultas.py<br/>ConsultasReales"] --> A
+    OR[("oraculo.py<br/>caja negra")] --> C
+    A --> NB["busqueda_final.ipynb"]
+    R --> NR["busqueda_recocido.ipynb"]
+    OR --> NR
+    NB --> J[("entregas/*.json")]
+    NR --> J
+    J --> EV["evaluacion.ipynb"]
+```
+
 ## 3. Funcionamiento
 
-### 3.1 Flujo
+### 3.1 Algoritmos y dónde corren
 
-```
-cargar_modelo("qwen17b") → cargar_datos() → dividir() → Oraculo(modelo, busqueda, validacion, cache, lote=32, presupuesto=64M)
-  → fase 1: ascenso por coordenadas, 2 pasadas    (oraculo.evaluar sobre las 100 de búsqueda)
-  → poda por evidencia de trazas                  (subespacio ≤ 64)
-  → fase 2: exhaustivo sobre el subespacio
-  → temperatura sobre la mejor
-  → oraculo.validar(elegida)                       (87 de validación, una sola vez)
-  → ayudas.entrega("ADAG1", elegida, 2)            → entrega.json
-```
+| Algoritmo | Parte del enunciado | Código | Simulador | Oráculo real | Archivo de entrega |
+|---|---|---|---|---|---|
+| Búsqueda por coordenadas en dos fases | Heurística, caso base | `notebooks/busqueda.ipynb` | — (las pruebas usan oráculos falsos) | Sí | `entregas/coordenadas.json` y `entrega.json` |
+| Backtracking con poda | Parte 1, exacto | `simulador/exacto.py` | Sí | **No** (§3.6.1) | — |
+| Búsqueda local por coordenadas y voraz | Parte 1, heurística | `simulador/heuristica.py` | Sí | La versión real es la de `busqueda.ipynb` | — |
+| Recocido simulado | Variante del exacto | `simulador/recocido.py` | Sí | Sí | `entregas/recocido.json` |
+| Reparto uniforme | Parte 2, Alg. 2.4.1 | `simulador/ruidoso.py` | Sí | Sí | `entregas/uniforme.json` |
+| UCB1 | Variante del reparto uniforme | `simulador/ruidoso.py` | Sí | Sí | `entregas/ucb1.json` |
+| Eliminación sucesiva | Parte 2, Alg. 2.4.2 | `simulador/ruidoso.py` | Sí | Sí | `entregas/eliminacion_sucesiva.json` |
+| Eliminación sucesiva con temperatura | Variante de la eliminación sucesiva | `simulador/ruidoso.py`, `modelo.con_temperatura` | Sí | Sí | `entregas/eliminacion_sucesiva_temperatura.json` |
 
 ### 3.2 Estructuras de datos
 
-- **Configuración:** `dict` con `rol`, `estrategia`, `formato`, `estilo` y `cierre` (enteros de 0 a 7), más `temperatura` (0.0, 0.3 o 0.7). Hay $8^5 = 32\,768$ configuraciones por temperatura.
+**En el simulador:**
+
+- **Conjunto de reglas:** un entero de Python usado como vector de bits; el bit `r` encendido significa que la regla `r` está en el conjunto. La unión es `|`, y $R\subseteq X$ se prueba con `R & ~X == 0`.
+- **`Instancia(opciones, requisitos, rho)`** (`modelo.py`), una `namedtuple`:
+  - `opciones[j][o]` es el conjunto $S_o$ de reglas que satisface la opción `o` de la categoría `j`;
+  - `requisitos[i]` es el conjunto $R_i$ que exige la instancia de prueba `i`;
+  - `rho` es el tamaño del universo de reglas.
+  - Propiedades derivadas: `m`, `k` (opciones por categoría), `K` (máximo), `n` y `tamano_espacio` ($\lvert C\rvert$).
+- **Configuración:** una tupla con el índice de la opción elegida en cada categoría, por ejemplo `(3, 1, 1, 0, 0)`.
+- **Resultados:** cada algoritmo devuelve una `namedtuple` con el valor, la configuración y sus contadores de costo (nodos, evaluaciones, consultas, pasos).
+
+**En el oráculo real:**
+
+- **Configuración:** `dict` con `rol`, `estrategia`, `formato`, `estilo` y `cierre` (enteros de 0 a 7), más `temperatura` (0.0, 0.3 o 0.7). Hay $8^5 = 32\,768$ configuraciones por temperatura. `busqueda.consultas.como_dict` convierte entre la tupla y el `dict`.
 - **Resultado** del oráculo:
   - `precision` es la fracción de instancias resueltas. Es todo o nada: una instancia vale 1 solo si la respuesta cumple todas sus restricciones.
   - `n` es el número de instancias.
   - `trazas` es una lista de `{id, violo, salida}`, una por cada instancia fallada. `violo` es la **primera** restricción incumplida, por ejemplo `keywords:frequency`.
-- **Estado de la búsqueda** (sección 3 del notebook):
-  - `RESULTADOS` mapea la clave `(rol, estrategia, formato, estilo, cierre, temperatura)` a su `Resultado`. Así cada configuración se evalúa una sola vez.
-  - `REGISTRO` guarda una fila por configuración y se escribe en el CSV después de cada evaluación.
-  - `VIVAS` tiene las opciones de cada ranura que siguen en carrera.
-  - `BARRIDOS` guarda el último barrido de cada ranura.
-  - `CANDIDATAS` es el resultado de la poda.
-- **Caché del oráculo:** un archivo JSON (`/content/drive/MyDrive/oraculo_cache.json`) indexado por modelo, configuración, instancia y semilla. Repetir una consulta no gasta GPU, y por eso el notebook se puede reanudar tras una desconexión.
+- **Caché del oráculo:** un archivo JSON (`/content/drive/MyDrive/oraculo_cache.json`) indexado por modelo, configuración, instancia y semilla. Repetir una consulta no gasta GPU, y por eso los notebooks se pueden reanudar tras una desconexión. Todas las corridas usan la misma caché.
 
-### 3.3 Algoritmo de búsqueda
+### 3.3 Simulador: `simulador/modelo.py`
 
-El flujo completo, con las cifras de la corrida entregada:
+| Función | Entrada → salida | Qué hace |
+|---|---|---|
+| `generar(k, n, rho, semilla, prob_regla=0.2, reglas_por_instancia=(2, 3))` | parámetros → `Instancia` | Generador con semilla obligatoria: cada opción satisface cada regla con probabilidad `prob_regla`; cada instancia exige de 2 a 3 reglas distintas. Usa un `random.Random` local, así que no toca el azar global |
+| `instancia_base(semilla=2026)` | → `Instancia` | La del enunciado: $k=(4,3,3,2,2)$, $\lvert C\rvert=144$, $n=150$, $\rho=30$. Con la semilla 2026 el óptimo es 73 en $(3,1,1,0,0)$, único |
+| `reglas_de(instancia, config)` | → entero | $S(c)$: la unión de las reglas de las opciones elegidas |
+| `resuelve(instancia, config, i)` | → bool | Si la configuración cubre todas las reglas de la instancia `i` |
+| `aciertos(instancia, config)` | → entero | Instancias resueltas; `precision` divide entre $n$. Cuesta $O(n\rho)$ |
+| `configuraciones(instancia)` | → iterador | Las $\lvert C\rvert$ configuraciones en orden lexicográfico |
+| `fuerza_bruta(instancia)` | → `(aciertos, config)` | Óptimo exacto evaluando todo; es la referencia de las pruebas. En empate, la primera en orden lexicográfico |
+| `con_temperatura(instancia, semilla, niveles=3)` | → `Instancia` | Variante del enunciado: agrega la temperatura como una categoría más; $\lvert C\rvert$ pasa de 144 a 432 |
+| `desde_3sat(clausulas, variables)` | 3-CNF → `Instancia` | La reducción de la prueba de NP-dureza: la fórmula es satisfacible si y solo si alguna configuración resuelve las $n$ instancias. `asignacion_de(config)` traduce de vuelta |
+
+`instancias.contraejemplo(q, m=2)` construye el Ejemplo 2.1 del enunciado generalizado a $m$ categorías: desde todas las opciones en 0 la búsqueda local se detiene con valor 1, y el óptimo vale $q$.
+
+### 3.4 Parte 1: exacto, heurística y recocido
+
+**Backtracking con poda** (`exacto.py`, Alg. 2.3.1). Asigna una opción por categoría, en orden. En cada nodo calcula la cota
+
+$$\mathrm{UB}(P_j)=\#\{i: R_i\subseteq P_j\cup U_{>j}\},$$
+
+donde $P_j$ es la unión de las opciones ya elegidas y $U_{>j}$ la de *todas* las opciones de las categorías que faltan, y corta la rama si $\mathrm{UB}\le$ la mejor hallada.
+
+| Función | Qué hace |
+|---|---|
+| `uniones_restantes(instancia)` | Precalcula $U_{>j}$ de la última categoría a la primera: $O(mK\rho)$ |
+| `contar_cubiertas(requisitos, reglas)` | Cuántos $R_i$ están contenidos en `reglas`: $O(n\rho)$, el costo de cada nodo |
+| `backtracking(instancia, podar=True)` | Recorrido recursivo; devuelve `Resultado(aciertos, config, nodos, podas)`. Con `podar=False` recorre el árbol completo |
+| `nodos_peor_caso(k)` | $N=\sum_j\prod_{l\le j}k_l$, los nodos del árbol completo |
+
+Costo: $T=O(N\,n\,\rho)=O(K^m\,n\,\rho)$, y el peor caso se alcanza. El núcleo del recorrido:
+
+```python
+def visitar(j, cubiertas):
+    nodos += 1
+    cota = contar_cubiertas(requisitos, cubiertas | resto[j])
+    if j == m:                                  # en una hoja la cota es el valor exacto
+        if cota > mejor_valor:
+            mejor_valor, mejor_config = cota, tuple(prefijo)
+        return
+    if podar and cota <= mejor_valor:           # ninguna completación puede mejorar
+        podas += 1
+        return
+    for o, reglas in enumerate(opciones[j]):
+        prefijo[j] = o
+        visitar(j + 1, cubiertas | reglas)
+```
+
+**Búsqueda local por coordenadas** (`heuristica.py`, Alg. 2.3.2).
+
+- `busqueda_local(instancia, inicial=None, max_pasadas=10)`: recorre las categorías; en cada una fija las demás, prueba todas sus opciones y se queda con la mejor (en empate, la actual). Para cuando una pasada no cambia nada. Devuelve `Resultado(aciertos, config, pasadas, evaluaciones, convergio)`.
+- `voraz(instancia)`: una sola pasada desde ninguna opción elegida (`SIN_OPCION`); es el algoritmo del Teorema 2.3.1.
+- `aciertos_parcial` evalúa configuraciones con categorías sin elegir.
+- Costo: $O(I\,mK\,n\rho)$, con a lo sumo $n+1$ pasadas.
+
+**Recocido simulado** (`recocido.py`, variante del exacto).
+
+- `recocido_sobre(valor, k, semilla, evaluaciones, inicial=None, ...)` recibe la **función objetivo** como parámetro, así que el mismo código corre sobre el simulador (`recocido`) y sobre el oráculo real (`busqueda_recocido.ipynb`).
+- Vecino: cambiar la opción de una sola categoría, al azar. Aceptación de Metropolis: un vecino peor en $\Delta$ aciertos se acepta con probabilidad $e^{\Delta/T}$.
+- Enfriamiento geométrico de $T_0=4$ a $T_f=0.5$ aciertos (`T_INICIAL`, `T_FINAL`), según la fracción gastada del presupuesto.
+- El presupuesto $E$ cuenta **configuraciones distintas**: una repetida sale de una memoria sin costo, como en la caché del oráculo real.
+- Si en $5\sum_j(k_j-1)$ propuestas seguidas no aparece ninguna configuración nueva, salta a una al azar (`ESTANCAMIENTO`).
+- Termina al gastar $E$ o al ver todo el espacio; devuelve la mejor vista: `Resultado(aciertos, config, evaluaciones, pasos, peores_aceptados, reinicios)`.
+- Costo: $O(P\,m + E\,n\rho)$, con $P\le 50E$ propuestas.
+
+### 3.5 Parte 2: oráculo ruidoso y algoritmos con presupuesto (`ruidoso.py`)
+
+**`OraculoRuidoso(instancia, presupuesto, semilla, epsilon=0, delta=0)`.** Una consulta de $c$ elige una instancia al azar y responde 1 con probabilidad $p_c=(1-\varepsilon)\,\mathrm{Acc}(c)+\delta\,(1-\mathrm{Acc}(c))$. Los algoritmos no ven las reglas, solo consultan.
+
+- `consultar(config)`: una consulta al azar. `consultar_lote(config, indices)`: una consulta en cada instancia de `indices`.
+- **El presupuesto $B$ se comprueba antes de cada consulta**: si no alcanza, se lanza `PresupuestoAgotado` y no se responde nada. Ningún algoritmo puede excederlo.
+- `restante` y `n` son lo único más que los algoritmos leen. `p(config)` da $p_c$ exacto, solo para medir.
+
+| Función | Qué hace | Consultas | Cómputo |
+|---|---|---|---|
+| `reparto_uniforme(oraculo, brazos)` | $\lfloor B/\lvert C\rvert\rfloor$ consultas a cada candidata; elige la de mayor estimación (en empate, la primera) | $\lvert C\rvert\lfloor B/\lvert C\rvert\rfloor\le B$ | $O(B+\lvert C\rvert)$ |
+| `ucb1(oraculo, brazos)` | Una consulta a cada una y luego la de mayor $\hat p_c+\sqrt{2\ln t/n_c}$; elige la de mayor $\hat p_c$ | $B$ | $O(B\,\lvert C\rvert)$ |
+| `eliminacion_sucesiva(oraculo, brazos, n0=None, semilla=0)` | Rondas con $n_r=\min(n_0 2^r,n)$ instancias **distintas y comunes** a todas las sobrevivientes; pasa la mejor mitad (en empate, la de menor posición). Con `n0=None` usa el mayor $n_0$ que cabe en $B$ | `consumo(|C|, n0, n)` | $O(\lvert C\rvert\log\lvert C\rvert)$ por ronda |
+| `rondas`, `consumo`, `factible`, `n0_para_presupuesto` | Plan de rondas (Tabla 2.1 del enunciado), consultas totales, condición $n_0 2^{R-1}\le n$ y $n_0$ de presupuesto fijo | — | — |
+| `cota_uniforme`, `complejidad_h2`, `cota_karnin` | Cotas de error: Prop. 2.4.1 (Hoeffding) y Teorema 2.4.1 (Karnin et al., 2013) | — | — |
+
+Todos devuelven `Resultado(elegida, estimaciones, consultas, tiradas)`.
+
+### 3.6 Sobre el oráculo real
+
+#### 3.6.1 Por qué el backtracking no corre aquí
+
+La cota $\mathrm{UB}$ necesita $U_{>j}$, la unión de las reglas que satisface cada opción. El oráculo real no muestra esas reglas (y `oraculo.py` se trata como caja negra), así que la cota no se puede calcular. Sin cota, el backtracking es la búsqueda exhaustiva: $32\,768$ configuraciones a unos 3 min cada una, unos 68 días de GPU. Su variante, el recocido simulado, solo necesita el valor de una configuración, y esa sí corre.
+
+#### 3.6.2 Adaptador `busqueda/consultas.py`
+
+`ConsultasReales(oraculo, instancias, presupuesto, semilla, bloque=1, semilla_oraculo=1)` da al oráculo real la misma interfaz que `OraculoRuidoso`:
+
+- Una **consulta** es un par configuración–instancia de `busqueda`. `presupuesto` es $B$ y se comprueba **antes** de llamar al oráculo, igual que en el simulador.
+- `consultar(config)`: la siguiente instancia del orden de esa configuración. El orden es una permutación al azar fijada por `f"{semilla}|{config}|{vuelta}"`, así que no repite instancia hasta recorrer las 100 y es el mismo en cada corrida.
+- `bloque`: cuántas instancias se piden juntas a `oraculo.evaluar`, para aprovechar la generación por lotes de la GPU. Solo se gasta presupuesto por las que el algoritmo consume.
+- `consultar_lote(config, indices)`: todas las instancias de `indices` en una sola llamada al oráculo.
+- Contadores: `consultas` (presupuesto gastado), `generadas` (pares pedidos al oráculo, incluidos los que salen de la caché) y `llamadas`. `guardar_registro(ruta)` escribe una fila por consulta.
+- `subespacio_desde_registro(ruta, por_ranura=3)`: las candidatas $C$. Puntúa cada opción con los aciertos de la mejor configuración que la contenía en `registro_evaluaciones.csv` y toma el producto de las 3 mejores por ranura: $3^5=243$ configuraciones. La primera de la lista es la de la primera entrega.
+
+Se usan solo `oraculo.evaluar` y las `trazas`, que es la API pública.
+
+#### 3.6.3 Búsqueda por coordenadas (primera entrega): `notebooks/busqueda.ipynb`
 
 ```mermaid
 flowchart TD
@@ -119,21 +276,17 @@ flowchart TD
     Z -.- G
 ```
 
-«NB §k» es la sección del notebook de búsqueda. Las líneas punteadas indican que todas las evaluaciones pasan por `medir` y la caché.
-
-Toda consulta pasa por `medir(config)`. Si la configuración ya está en `RESULTADOS`, la devuelve sin evaluar. Si no, la evalúa sobre las 100 instancias de búsqueda con semilla 1, la registra y la guarda. **Aciertos** = `round(precision · n)`.
-
-**Parámetros:**
+«NB §k» es la sección del notebook. Toda consulta pasa por `medir(config)`: si la configuración ya está en `RESULTADOS`, la devuelve sin evaluar; si no, la evalúa sobre las 100 instancias de búsqueda con semilla 1, la registra y la guarda. **Aciertos** = `round(precision · n)`.
 
 | Parámetro | Valor | Para qué |
 |---|---|---|
-| `SEMILLA` | 2026 | Fija la configuración inicial: `{rol:1, estrategia:7, formato:1, estilo:7, cierre:6}`. |
-| `SEMILLA_ORACULO` | 1 | Semilla de generación del oráculo. |
-| `TOLERANCIA` | 2 aciertos | Con $n = 100$, una diferencia de 1–2 aciertos no se toma como evidencia. |
-| `PASADAS` | 2 | Número de pasadas de la fase 1. |
-| `MAX_SUBESPACIO` | 64 | Tope de configuraciones de la fase 2. |
+| `SEMILLA` | 2026 | Fija la configuración inicial: `{rol:1, estrategia:7, formato:1, estilo:7, cierre:6}` |
+| `SEMILLA_ORACULO` | 1 | Semilla de generación del oráculo (la misma en todos los notebooks, para reutilizar la caché) |
+| `TOLERANCIA` | 2 aciertos | Con $n = 100$, una diferencia de 1–2 aciertos no se toma como evidencia |
+| `PASADAS` | 2 | Número de pasadas de la fase 1 |
+| `MAX_SUBESPACIO` | 64 | Tope de configuraciones de la fase 2 |
 
-**Fase 1: ascenso por coordenadas** (Algoritmo 2.3.2 del enunciado).
+**Fase 1: ascenso por coordenadas.**
 
 ```
 actual ← INICIO;  VIVAS[j] ← {0..7} para cada ranura j
@@ -142,263 +295,218 @@ para p = 1, 2:
         evaluar actual con cada opción o ∈ VIVAS[j] en la ranura j (las otras cuatro fijas)
         actual[j] ← opción con más aciertos            (en empate se conserva la actual)
         si p = 1:  VIVAS[j] ← opciones a ≤ TOLERANCIA de la mejor (mínimo 2)
-                   las demás se descartan y quedan registradas con las familias en que fallan de más
     si p > 1 y ninguna ranura cambió: parar (convergencia)
 ```
 
-Se hacen dos pasadas por el **enmascaramiento**. Con evaluación todo-o-nada, mientras las otras ranuras dañan la respuesta, el beneficio de mejorar una sola ranura no se ve. Por eso una *pérdida* sí es evidencia de daño, pero un *empate* no lo es. La pasada 1 descarta solo lo que pierde, y la pasada 2 vuelve a evaluar lo que sobrevive en un contexto más limpio.
+Se hacen dos pasadas por el **enmascaramiento**: con evaluación todo-o-nada, mientras las otras ranuras dañan la respuesta, el beneficio de mejorar una sola ranura no se ve. Una *pérdida* es evidencia de daño, pero un *empate* no. La pasada 1 descarta solo lo que pierde, y la pasada 2 vuelve a evaluar lo que sobrevive en un contexto más limpio.
 
-**Poda.** En el último barrido de cada ranura sobreviven las 2 mejores opciones y todas las que estén a `TOLERANCIA` o menos de la mejor. En empate, va primero la opción elegida en la fase 1, para que esa configuración siempre quede en el subespacio; un `assert` lo comprueba. Si el producto de candidatas supera `MAX_SUBESPACIO`, se va quitando la peor candidata (la de mayor brecha) de alguna ranura que tenga más de 2. Cada descarte queda en `poda.csv` con su motivo y las familias de restricciones en que falla de más:
+**Poda.** En el último barrido de cada ranura sobreviven las 2 mejores opciones y todas las que estén a `TOLERANCIA` o menos de la mejor; en empate va primero la opción elegida en la fase 1, para que esa configuración siempre quede en el subespacio (un `assert` lo comprueba). Si el producto supera `MAX_SUBESPACIO`, se quita la candidata de mayor brecha de alguna ranura con más de 2. Cada descarte queda en `poda.csv` con su motivo y las familias de restricciones en que falla de más.
 
-- `fuera de tolerancia`;
-- `tope del subespacio`;
-- `tope del subespacio (empate sin evidencia)`.
+**Fase 2, selección y temperatura.** Se evalúa el producto cartesiano de las candidatas. Se elige la de más aciertos a temperatura 0.0 (en empate, la primera evaluada) y se prueban 0.3 y 0.7 sobre ella; otra temperatura solo se adopta si supera a 0.0 en más de `TOLERANCIA` aciertos.
 
-**Fase 2.** Se evalúa el producto cartesiano de las candidatas. Dentro de ese subespacio, el resultado es el óptimo exacto sobre el lote de búsqueda.
+**Costo.** Con $m=5$ ranuras y $K=8$ opciones, el número de evaluaciones (sin contar las ya hechas) es
 
-**Selección y temperatura.** Se elige la configuración con más aciertos entre todas las evaluadas a temperatura 0.0; en empate, la primera evaluada. Luego se prueban 0.3 y 0.7 sobre ella. Otra temperatura solo se adopta si supera a 0.0 en más de `TOLERANCIA` aciertos, porque con temperatura mayor que 0 la salida es aleatoria y se mide con una sola semilla.
+$$E \le \big(1 + m(K-1)\big) + \sum_j \big(|V_j| - 1\big) + S_{\max} + \big(|T| - 1\big) = O(mK + S_{\max} + |T|),$$
 
-**Condiciones de parada:**
-- la fase 1 para cuando una pasada no cambia ninguna ranura o se completan 2 pasadas;
-- la fase 2 para al agotar el subespacio.
-
-No hay otro tope de consultas: el presupuesto queda acotado por `PASADAS` y `MAX_SUBESPACIO`.
-
-### 3.4 Costo
-
-Con $m = 5$ ranuras y $K = 8$ opciones:
-
-$$E \le \big(1 + m(K-1)\big) + \sum_j \big(|V_j| - 1\big) + S_{\max} + \big(|T| - 1\big)$$
-
-Este es el número de evaluaciones, sin contar las que ya están en `RESULTADOS`. Los cuatro términos corresponden a la pasada 1, la pasada 2 (donde $V_j$ son las opciones vivas de la ranura $j$), la fase 2 ($S_{\max}$ = `MAX_SUBESPACIO`) y la temperatura ($|T| = 3$). Cada evaluación genera $n = 100$ respuestas.
-
-Como $|V_j| \le K$, esto da $E = O(mK + S_{\max} + |T|)$ evaluaciones y $O\big((mK + S_{\max} + |T|)\,n\big)$ generaciones, frente a $K^m\,n$ de la búsqueda exhaustiva. La demostración está en el informe (§8.5). La cota mide el costo, no la calidad de la solución.
-
-**En la corrida entregada:**
-
-| Etapa | Evaluaciones |
-|---|---|
-| Pasada 1 | 36 |
-| Pasada 2 | 11 |
-| Fase 2 | 41 nuevas, de 48 |
-| Temperatura | 2 |
-| **Total** | **90** (≈ 9 000 generaciones) |
-
-Eso cubre el 0.27 % del espacio a temperatura 0.0. En la T4, cada evaluación tarda **≈ 3.2 min**, y el total fue de **≈ 4.7 h de GPU**. A eso se suma la validación: 87 generaciones, unos 3 min.
+frente a $K^m$ de la búsqueda exhaustiva. En la corrida entregada fueron 36 + 11 + 41 + 2 = **90 evaluaciones** (≈ 9 000 generaciones, ≈ 4.7 h de GPU), el 0.27 % del espacio.
 
 ![Precisión durante la búsqueda](figuras/curva_busqueda.png)
 
-Puntos grises: precisión de cada configuración evaluada, en orden. Línea azul: mejor resultado hasta esa evaluación. La figura se regenera desde el registro con `python figuras/generar_curva.py` (requiere matplotlib).
+Puntos grises: precisión de cada configuración evaluada, en orden. Línea azul: mejor resultado hasta esa evaluación. Se regenera con `python figuras/generar_curva.py`.
 
-### 3.5 Recorrido por el código
-
-Esta sección explica el código de cada archivo del grupo. Las secciones (*NB §k*) son las de `notebooks/busqueda.ipynb`.
-
-#### Preparación (NB §1 a §3)
+**Recorrido por el código.**
 
 | Sección | Código | Qué hace |
 |---|---|---|
-| NB §1 | Celda de instalación | Instala las dependencias, clona `open-instruct`, baja los archivos del curso y los datos de `nltk` |
-| NB §2 | `cargar_modelo("qwen17b")` | Carga el modelo e imprime las versiones de Python, torch y transformers |
-| NB §2 | `Oraculo(modelo, busqueda, validacion, cache=..., lote=32, presupuesto=64_000_000)` | Crea el oráculo con la caché en Drive |
-| NB §2 | `CONFIGS = espacio()` | Lista las 32 768 configuraciones a temperatura 0.0 |
-| NB §3 | `INSTANCIAS`, `SEMILLA`, `SEMILLA_ORACULO`, `TOLERANCIA`, `MAX_SUBESPACIO`, `CARPETA` | Parámetros de la búsqueda (§3.3) |
-| NB §3 | `OPCIONES` | Diccionario `ranura -> opciones`, derivado de `CONFIGS` |
-| NB §3 | `INICIO` | `random.sample(CONFIGS, 2)[0]` con `SEMILLA`. Un `assert` comprueba que sea la configuración de la prueba de tiempo |
+| NB §1–2 | Instalación, `cargar_modelo("qwen17b")`, `Oraculo(modelo, busqueda, validacion, cache=..., lote=32, presupuesto=64_000_000)`, `CONFIGS = espacio()` | Prepara el entorno y el oráculo con la caché en Drive |
+| NB §3 | `clave`, `aciertos`, `fallidas`, `familia`, `fallos_por_familia`, `medir` | Funciones auxiliares; `medir` es la única puerta al oráculo y guarda el registro tras cada evaluación |
+| NB §4 | Bucle de `PASADAS` × `RANURAS`; `max(barrido, key=lambda o: (aciertos(barrido[o]), o == contexto[ranura], -o))` | Fase 1: más aciertos, luego conservar la actual, luego el índice menor |
+| NB §5–6 | `ranking`, `tabla_ranura`, `podar` | Análisis por ranura con trazas y poda al subespacio |
+| NB §7 | `itertools.product` sobre `CANDIDATAS` | Fase 2 exhaustiva |
+| NB §8–9 | Selección, temperatura, `curva(historial)` | Elegida, costo y fallos por familia |
+| NB §10–11 | `oraculo.validar(mejor[1])`, `entrega(...)` | Validación única y escritura de `entrega.json` |
 
-#### Funciones auxiliares (NB §3)
+#### 3.6.4 Parte 2 sobre el oráculo real: `notebooks/busqueda_final.ipynb`
 
-| Función | Entrada → salida | Qué hace |
-|---|---|---|
-| `clave(config)` | config → tupla | Identifica una configuración: `(rol, estrategia, formato, estilo, cierre, temperatura)`. Es la llave de `RESULTADOS` |
-| `aciertos(r)` | `Resultado` → entero | `round(r.precision * r.n)`. Toda comparación se hace con enteros, para evitar errores de redondeo |
-| `fallidas(r)` | `Resultado` → conjunto | Ids de las instancias que falló, tomados de `r.trazas` |
-| `familia(restriccion)` | texto → texto | Prefijo de la restricción: `keywords:frequency` → `keywords` |
-| `fallos_por_familia(r)` | `Resultado` → `Counter` | Cuántas instancias tumbó cada familia, según `violo` |
-| `medir(config, fase, nota)` | config → `Resultado` | La única puerta al oráculo (abajo) |
-
-`medir` garantiza que cada configuración se evalúe y se registre una sola vez, y guarda el avance después de cada evaluación:
-
-```python
-k = clave(config)
-if k in RESULTADOS:
-    return RESULTADOS[k]
-r = oraculo.evaluar(config, INSTANCIAS, semilla=SEMILLA_ORACULO)
-RESULTADOS[k] = r
-historial.append(r.precision)
-REGISTRO.append({...})   # fase, config, aciertos, precisión, segundos, nota
-pd.DataFrame(REGISTRO).to_csv(f"{CARPETA}/registro_evaluaciones.csv", index=False)
-```
-
-#### Fase 1 (NB §4)
-
-El bucle recorre `PASADAS` y, dentro, `RANURAS`. En cada ranura copia la configuración actual en `contexto` y evalúa las opciones de `VIVAS[ranura]`:
-
-```python
-barrido = {o: medir(dict(contexto, **{ranura: o}), f"fase1-p{p}", f"barrido {ranura}") for o in VIVAS[ranura]}
-mejor_o = max(barrido, key=lambda o: (aciertos(barrido[o]), o == contexto[ranura], -o))
-```
-
-La clave de `max` define la selección: primero más aciertos, luego conservar la opción actual, y por último el índice menor, para que el resultado sea determinista. Si no es la última pasada, ordena las opciones y deja en `VIVAS[ranura]` las que estén a `TOLERANCIA` o menos de la mejor, con un mínimo de 2. Cada descartada entra en `DESCARTES_PREVIOS` con sus familias de más: `fallos_por_familia(barrido[o]) - fam_mejor`, una resta de `Counter`.
-
-`BARRIDOS[ranura]` guarda `(contexto, barrido)` de la última pasada, y `FIN_FASE1` guarda el resultado. El bucle se interrumpe si, desde la segunda pasada, ninguna ranura cambió.
-
-#### Análisis por ranura y poda (NB §5 y §6)
-
-| Función | Qué hace |
+| Sección | Qué hace |
 |---|---|
-| `ranking(ranura)` | Ordena las opciones del último barrido por aciertos; en empate va primero la de `FIN_FASE1` y luego el índice menor |
-| `tabla_ranura(ranura)` | Tabla por opción: `aciertos`, `brecha` frente a la mejor, `pierde` y `gana` (diferencias de conjuntos de instancias resueltas) y una columna por familia |
-| `podar()` | Devuelve `(CANDIDATAS, TOLERABLES)`, aplicando la regla de la §3.3 |
+| §1–2 | Instala, clona este repositorio (para importar `simulador/` y `busqueda/`), carga el modelo y crea el oráculo con la caché en Drive |
+| §3 | `BRAZOS = subespacio_desde_registro(...)` (243 candidatas); `PRESUPUESTO = 8 · 243 = 1 944`; `BRAZOS_T` (729 = 243 × 3 temperaturas) y `PRESUPUESTO_T = 5 832` para la variante. `resumir` guarda el registro de consultas, escribe el JSON apenas termina cada algoritmo y comprueba que no se excedió $B$ |
+| §4 | `reparto_uniforme(ConsultasReales(..., bloque=8), BRAZOS)` |
+| §5 | `ucb1(ConsultasReales(..., bloque=1), BRAZOS)` |
+| §6 | `eliminacion_sucesiva(ConsultasReales(...), BRAZOS, semilla=SEMILLA)`; con $B=1\,944$ cabe $n_0=1$: 7 rondas y 1 621 consultas |
+| §7 | La misma eliminación sucesiva sobre `BRAZOS_T` |
+| §8 | Medición de cada elegida en las 100 de `busqueda` (**fuera** de $B$; solo describe, no elige) y `oraculo.validar` **una vez** por elegida; tabla `comparacion.csv` |
+| §9 | Descarga los 4 JSON y los registros |
 
-El tope de `podar` quita candidatas hasta que el producto quepa en `MAX_SUBESPACIO`:
+Son los mismos algoritmos del simulador, sin copiar código: el notebook los importa de `simulador/ruidoso.py`. Las pruebas (§5.1) comprueban que eligen lo mismo que en el simulador.
 
-```python
-while math.prod(len(c) for c in candidatas.values()) > MAX_SUBESPACIO:
-    ranura, o = max(
-        ((r, c[-1]) for r, c in candidatas.items() if len(c) > 2),
-        key=lambda ro: (brecha[ro], len(candidatas[ro[0]]), -RANURAS.index(ro[0])),
-    )
-    candidatas[ranura].remove(o)
-```
+#### 3.6.5 Recocido sobre el oráculo real: `notebooks/busqueda_recocido.ipynb`
 
-Solo mira la última candidata de las ranuras con más de 2, y quita la de mayor brecha; en empate, la de la ranura con más candidatas y, luego, la más cercana al inicio de `RANURAS`. Después de `podar`, un `assert` comprueba que `FIN_FASE1` siga en el subespacio. La tabla `PODA` junta `DESCARTES_PREVIOS` con los descartes finales y se guarda en `poda.csv`.
+- `valor(config)` = aciertos de `config` en las 100 de `busqueda`, pedidos con una sola llamada a `consultas.consultar_lote`. `recocido_sobre(valor, (8,)*5, 2026, E=40, inicial=(0,5,0,2,3))` la llama una vez por configuración distinta.
+- Parte de la configuración de la primera entrega: con 40 evaluaciones, partir al azar sería casi inútil.
+- $B = 100\cdot E = 4\,000$ pares, comprobado antes de cada consulta; un `assert` verifica que se gastaron exactamente $100\cdot$`r.evaluaciones`.
+- Escribe `entregas/recocido.json` apenas termina y valida una sola vez la elegida y la de referencia.
+- No debe correr al mismo tiempo que `busqueda_final.ipynb`, porque comparten la caché de Drive (§5.2).
 
-#### Fase 2, selección y validación (NB §7 a §11)
-
-| Sección | Código | Qué hace |
-|---|---|---|
-| NB §7 | `SUBESPACIO` | `itertools.product` sobre `CANDIDATAS`; cada combinación pasa por `medir(c, "fase2")` |
-| NB §8 | `empatadas.iloc[0]` | La config con más aciertos a temperatura 0.0; en empate, la primera evaluada |
-| NB §8 | Bucle de `TEMPERATURAS` | Mide 0.3 y 0.7, y solo cambia si `aciertos(r) > aciertos(elegida) + TOLERANCIA` |
-| NB §8 | `mejor = (precision, elegida)` | El resultado de la búsqueda, con la forma que pide el notebook del curso |
-| NB §9 | `curva(historial)` | Tabla completa, costo de GPU, curva y fallos por familia de la elegida |
-| NB §10 | `oraculo.validar(mejor[1])` | Validación sobre las 87 instancias, una sola vez |
-| NB §11 | `entrega(grupo=GRUPO, config=mejor[1], semana=SEMANA)` | Escribe `entrega.json`, lo copia a Drive y descarga los archivos |
-
-#### Notebook de evaluación (`notebooks/evaluacion.ipynb`)
+#### 3.6.6 Notebook de evaluación: `notebooks/evaluacion.ipynb`
 
 | Sección | Código | Qué hace |
 |---|---|---|
-| 1 | Celda de instalación | Igual que la de búsqueda, pero el archivo `/content/.oraculo_instalado` evita repetirla con *Ejecutar todo* |
-| 2 | `ENTREGA`, `REPO_GRUPO` | Busca `entrega.json` localmente; si no está, lo baja de este repositorio; si falla, usa `files.upload()` |
-| 2 | `verificar_entrega(d)` | Devuelve la lista de problemas del JSON: campos, tipos, índices de 0 a 7 y temperatura. Si no está vacía, un `assert` detiene el notebook |
-| 3 | `Oraculo(modelo, busqueda, validacion, lote=32, presupuesto=64_000_000)` | Mismos parámetros que la búsqueda, con caché local. `ver_prompt` muestra el prompt de una instancia |
-| 4 | `oraculo.validar(CONFIG)` | Evalúa las 87 de validación. Si existe `datos_prueba.json`, usa `oraculo.evaluar` sobre ese archivo |
-| 5 | `Counter(t["violo"].split(":")[0] for t in r.trazas)` | Fallos por familia y dos salidas de ejemplo |
-| 6 | `REGISTRADO` | Compara con lo documentado en la búsqueda |
+| 1 | Celda de instalación | El archivo `/content/.oraculo_instalado` evita repetirla con *Ejecutar todo* |
+| 2 | `bajar_repo()`, `verificar_entrega(d)` | Usa `entregas/` del directorio de trabajo; si no hay, clona el repositorio (`main` y, si no tiene `entregas/`, `entrega-final`); si falla, pide subir los archivos. Comprueba cada JSON (campos, tipos, índices de 0 a 7, temperatura válida). Un JSON inválido se informa y no se evalúa; también avisa de los que faltan |
+| 3 | `Oraculo(..., lote=32, presupuesto=64_000_000)` | Mismos parámetros que la búsqueda, con caché local. `ver_prompt` muestra el prompt de la configuración principal |
+| 4 | `medir = oraculo.validar`; `RESULTADOS` por configuración | Evalúa cada configuración **distinta** una sola vez sobre las 87 de validación (o sobre `datos_prueba.json` si existe). Tabla `TABLA` con una fila por archivo |
+| 5 | `FAMILIAS` | Fallos por familia de restricciones, una columna por configuración |
+| 6 | `REGISTRADO`, `COMPARACION` | Compara cada archivo con la configuración y la validación que registró su notebook de búsqueda; avisa si una configuración no coincide |
 
-#### Pruebas y figura
+### 3.7 Resultados sobre el oráculo real
 
-| Archivo | Elemento | Qué hace |
-|---|---|---|
-| `pruebas/probar_entrega.py` | `verificar_entrega(d)` | Equivale a la validación del notebook de evaluación |
-| `pruebas/probar_entrega.py` | `leer_notebook(nombre)`, `salida_de(celda)` | Leen los notebooks como JSON y el texto impreso por sus celdas |
-| `pruebas/probar_busqueda.py` | `celdas_de_busqueda()` | Extrae del notebook las celdas de código desde los parámetros hasta la validación |
-| `pruebas/probar_busqueda.py` | `correr_busqueda(oraculo)` | Ejecuta esas celdas con `exec`, con un oráculo falso y una carpeta temporal, y devuelve sus variables |
-| `pruebas/probar_busqueda.py` | `OraculoFalso` | Misma interfaz que el oráculo real (`evaluar`, `validar`); registra las llamadas |
-| `pruebas/probar_busqueda.py` | `OraculoModelo` | Una instancia falla si la config daña alguna de sus reglas. `optimo()` calcula el óptimo exacto por fuerza bruta, con máscaras de bits |
-| `pruebas/probar_busqueda.py` | `OraculoReplay` | Repite los aciertos del registro; si le piden otra config, la prueba falla |
-| `pruebas/probar_busqueda.py` | `modelo_sin_interaccion()`, `modelo_interaccion()` | Construyen los casos con resultado conocido |
-| `figuras/generar_curva.py` | Script | Lee el registro, calcula el mejor acumulado y dibuja `curva_busqueda.png` |
+| Algoritmo | Configuración | `busqueda` (100) | Validación (87) | Consultas | Minutos de GPU |
+|---|---|---|---|---|---|
+| Coordenadas (primera entrega) | (0,5,0,2,3), 0.0 | 0.170 | 0.172 | 90 evaluaciones × 100 | ≈ 280 |
+| Reparto uniforme | (1,5,3,1,3), 0.0 | *pendiente (NB final §8)* | *pendiente* | 1 944 de 1 944 | 77.7 |
+| UCB1 | (3,7,3,1,3), 0.0 | 0.140 (de la caché; confirmar en §8) | *pendiente* | 1 944 de 1 944 | 20.3 |
+| Eliminación sucesiva | (0,5,0,2,3), 0.0 | 0.170 (de la caché; confirmar en §8) | 0.172 | 1 621 de 1 944 | 99.2 |
+| Elim. sucesiva con temperatura | *pendiente* | *pendiente* | *pendiente* | de 5 832 | *pendiente* |
+| Recocido simulado | *pendiente* | *pendiente* | *pendiente* | ≤ 4 000 | *pendiente* |
+
+El `entrega.json` de la raíz conserva la configuración de la primera entrega salvo que algún algoritmo nuevo logre al menos 20 de 100 en `busqueda` (regla fijada antes de las corridas; ver el informe). En el test privado del curso, la configuración de la primera entrega obtuvo 0.160, el 79.7 % del máximo teórico (0.201).
 
 ## 4. Uso
 
-### 4.1 Evaluar la configuración entregada: `notebooks/evaluacion.ipynb`
+### 4.1 Evaluar las configuraciones entregadas: `notebooks/evaluacion.ipynb`
 
 1. Abrir el notebook en Colab; el README tiene el botón. Elegir *Entorno de ejecución ▸ Cambiar tipo de entorno ▸ T4 GPU*.
 2. Ejecutar la **celda 1** (unos 5 min) y luego *Entorno de ejecución ▸ Reiniciar sesión*.
-3. *Entorno de ejecución ▸ Ejecutar todo*. La celda 1 detecta que ya se instaló y no repite nada. No hay que editar ninguna celda.
+3. *Entorno de ejecución ▸ Ejecutar todo*. No hay que editar ninguna celda.
 
-**Entrada:** `entrega.json`. Si no está en el directorio de trabajo, el notebook lo baja de este repositorio, y si no puede, pide subirlo. Los datos de prueba son las 87 instancias de validación de `datos_visibles.json`. Si se deja un `datos_prueba.json` con ese mismo formato, el notebook lo evalúa en su lugar. Los datos privados del curso no pasan por este notebook: la profesora los evalúa aparte con `entrega.json`.
+**Entrada:** los JSON de `entregas/` y `entrega.json`, tomados del repositorio. Los datos de prueba son las 87 instancias de validación; si se deja un `datos_prueba.json` con el formato de `datos_visibles.json`, se evalúa ese archivo en su lugar. Los datos privados del curso no pasan por este notebook: la profesora evalúa los JSON aparte.
 
-**Salida esperada:**
+**Tiempo:** unos 3 min por cada configuración distinta (hoy son a lo sumo 5, porque la eliminación sucesiva y `coordenadas` coinciden con la raíz).
+
+**Salida esperada** (sección 2 y la primera fila de la sección 4):
 
 ```
-grupo: ADAG1 · semana: 2
-config: {'rol': 0, 'estrategia': 5, 'formato': 0, 'estilo': 2, 'cierre': 3, 'temperatura': 0.0}
+Entregas tomadas de: https://github.com/tbotina/ADA-2026-2-GP01 (rama main)
+
+  coordenadas                          grupo ADAG1 · semana 2 · {'rol': 0, 'estrategia': 5, 'formato': 0, 'estilo': 2, 'cierre': 3, 'temperatura': 0.0}
+  ...
+coordenadas                           17.2%  (15 de 87)  ·  ...
+eliminacion_sucesiva                 misma configuración que coordenadas: no se vuelve a evaluar
 ...
-PRECISIÓN: 17.2%  (15 de 87)  ·  validación (87 instancias)
-...
-config de entrega.json igual a la documentada: True
-validación ahora:      17.2%  (diferencia +0.0%)
+Todas las configuraciones coinciden con las registradas.
 ```
 
-`PRECISIÓN` es la fracción de instancias en las que la respuesta cumplió **todas** sus restricciones. Después aparecen los fallos por familia y dos salidas de ejemplo.
+### 4.2 Repetir las búsquedas
 
-### 4.2 Repetir la búsqueda: `notebooks/busqueda.ipynb`
+| Notebook | Qué produce | GPU sin caché | Requisito |
+|---|---|---|---|
+| `busqueda.ipynb` | `entrega.json`, `registro_evaluaciones.csv` | ≈ 4.7 h | — |
+| `busqueda_final.ipynb` | `uniforme.json`, `ucb1.json`, `eliminacion_sucesiva.json`, `eliminacion_sucesiva_temperatura.json`, registros de consultas y `comparacion.csv` | ≈ 3.3 h para los tres primeros algoritmos en la corrida de diciembre (parte salió de la caché); la variante con temperatura, *pendiente* | `registro_evaluaciones.csv` (lo trae el repositorio) |
+| `busqueda_recocido.ipynb` | `recocido.json` y sus registros | ≤ 2 h | El mismo `entrega.json` de la raíz (lo comprueba un `assert`) |
 
-1. Los mismos pasos 1–3 que en la §4.1. La celda 2 pide autorizar Google Drive, donde guarda la caché y la carpeta `MyDrive/oraculo_adag1/`.
-2. Las secciones 4 a 9 hacen la búsqueda. Sin caché toman unas 4.7 h de GPU. Cada evaluación imprime una línea con este formato:
-   ```
-   [ 58] fase2        16.0%   191.3 s  {'rol': 3, 'estrategia': 5, 'formato': 3, 'estilo': 5, 'cierre': 3, 'temperatura': 0.0}
-   ```
-3. La sección 10 valida y la 11 escribe y descarga `entrega.json` y `registro_evaluaciones.csv`.
+En los tres: los mismos pasos 1–3 de la §4.1; la celda 2 pide autorizar Google Drive, donde están la caché y la carpeta `MyDrive/oraculo_adag1/`. Los JSON se descargan al final y se copian a `entregas/` del repositorio.
 
-**Si Colab se desconecta o se agota la cuota de GPU:** volver a ejecutar todo desde el principio. Como el recorrido es determinista, cada configuración ya evaluada sale de la caché en 0 s y la búsqueda continúa donde quedó. Para seguir en **otra cuenta de Google**, hay que copiar `oraculo_cache.json` a la raíz de *Mi unidad* de esa cuenta, con el mismo nombre. Así se hizo en la corrida entregada.
+**Si Colab se desconecta o se agota la cuota de GPU:** volver a ejecutar todo. Como todo es determinista (semillas fijas y temperatura 0.0), lo ya generado sale de la caché en ~0 s y la corrida continúa donde quedó. Para seguir en **otra cuenta de Google**, copiar `oraculo_cache.json` a la raíz de *Mi unidad* de esa cuenta, con el mismo nombre.
 
-### 4.3 Pruebas locales: `pruebas/probar_entrega.py`
+### 4.3 Usar el simulador
+
+Desde la raíz del repositorio, solo con la biblioteca estándar:
+
+```python
+from simulador.modelo import instancia_base, generar, fuerza_bruta, configuraciones
+from simulador.exacto import backtracking
+from simulador.heuristica import busqueda_local
+from simulador.recocido import recocido
+from simulador.ruidoso import OraculoRuidoso, eliminacion_sucesiva
+
+base = instancia_base()                       # k = (4, 3, 3, 2, 2), n = 150
+backtracking(base)                            # Resultado(aciertos=73, config=(3, 1, 1, 0, 0), nodos=..., podas=...)
+busqueda_local(base, inicial=(0, 0, 0, 0, 0)) # óptimo local y su costo
+recocido(base, semilla=1, evaluaciones=60)
+
+oraculo = OraculoRuidoso(base, presupuesto=2_000, semilla=1, epsilon=0.05, delta=0.05)
+eliminacion_sucesiva(oraculo, list(configuraciones(base)))
+
+otra = generar((5,) * 6, n=200, rho=40, semilla=7)   # cualquier tamaño, reproducible
+```
+
+### 4.4 Experimentos
+
+Cada script se ejecuta desde la raíz con `python experimentos/<script>.py`, usa semillas fijas y escribe sus datos en `experimentos/resultados/`. Volver a correrlo da los mismos datos, salvo los tiempos.
+
+| Script | Qué mide | Salida | Requiere |
+|---|---|---|---|
+| `medir_nodos.py` | Nodos que visita la poda frente al árbol completo, al crecer $m$ y $K$ | `nodos_poda.csv`, `figuras/nodos_poda.png` | matplotlib |
+| `medir_tiempo.py` | Tiempo frente a tamaño en $m$, $K$, $n$ y $\rho$, comparado con $T=\Theta(N\,n\,\rho)$; unos 4.5 min. Con `--solo-figura` redibuja desde el CSV | `tiempo_crecimiento.csv`, `figuras/tiempo_crecimiento.png` | matplotlib |
+| `comparar_heuristica.py` | Búsqueda local y voraz frente al exacto; Teorema 2.3.1 en 300 instancias; contraejemplo | `heuristica_vs_exacto.csv` | — |
+| `comparar_recocido.py` | Recocido frente a la búsqueda local con reinicios al mismo presupuesto; calibración de temperaturas; contraejemplo | `recocido_vs_local.csv`, `recocido_calibracion.csv`, `figuras/recocido_contraejemplo.png` | matplotlib |
+| `comparar_presupuesto.py` | Reparto uniforme, UCB1 y eliminación sucesiva con el mismo $B$, 100 semillas por $B$, con ruido | `presupuesto.csv`, `figuras/presupuesto.png` | matplotlib |
+| `variante_temperatura.py` | Efecto de agregar la temperatura como categoría: rondas, nodos del exacto e identificación | `temperatura_rondas.csv`, `temperatura_backtracking.csv`, `temperatura_identificacion.csv` | — |
+| `figuras/generar_curva.py` | Curva de la búsqueda por coordenadas desde el registro | `figuras/curva_busqueda.png` | matplotlib |
+
+### 4.5 Pruebas
 
 ```
-python pruebas/probar_entrega.py
+python pruebas/probar_simulador.py          # y así cada suite
 ```
 
-Se ejecutan 12 pruebas en menos de 1 s, y todas deben terminar en `ok`.
+O todas a la vez (requiere pandas para 4 de ellas):
 
 ```
-pip install pandas
-python pruebas/probar_busqueda.py
+for f in pruebas/probar_*.py; do python "$f" || echo "FALLÓ: $f"; done
 ```
 
-Se ejecutan 18 pruebas en unos segundos, y todas deben terminar en `ok`. El detalle de ambas está en la §5.1.
+Las 12 suites suman **210 pruebas**, terminan en pocos segundos y todas deben terminar en `OK`.
 
 ## 5. Validación y límites
 
 ### 5.1 Pruebas disponibles
 
-| Prueba | Qué verifica | Resultado esperado |
-|---|---|---|
-| `EntregaValida` | `entrega.json` tiene grupo, semana y config con tipos y valores aceptados | Sin errores, y la config es `{0, 5, 0, 2, 3, 0.0}` |
-| `ValidadorRechazaInvalidas` | Casos que violan las restricciones del problema: índice 8 o −1, índice no entero, temperatura 0.5, ranura faltante, semana como texto | Cada uno da exactamente el error previsto |
-| `Coherencia` | La config de `entrega.json` es la de más aciertos en el registro (17), la que imprime el notebook de búsqueda y la que documenta el de evaluación | Las cuatro coinciden |
-| Sección 6 de `evaluacion.ipynb` | La evaluación reproduce lo registrado en la búsqueda | 17.2 % en validación, con diferencia +0.0 % (reproducido en otra sesión de Colab, sin caché) |
-| `oraculo.validar` (sección 10 de la búsqueda) | La config generaliza a instancias que no se usaron al buscar | 17.2 % en validación frente a 17.0 % en búsqueda |
+| Suite | Pruebas | Qué verifica | Referencia del resultado esperado | Errores deliberados detectados |
+|---|---|---|---|---|
+| `probar_simulador.py` | 20 | Modelo, generador, contraejemplo y reducción desde 3-SAT | Casos a mano, una fórmula insatisfacible y una implementación independiente | — |
+| `probar_exacto.py` | 21 | El backtracking da el óptimo, la cota es válida, cuenta de nodos, el peor caso se alcanza | Fuerza bruta; poda calculada a mano nodo por nodo | 19 de 19 |
+| `probar_heuristica.py` | 21 | Búsqueda local y voraz: empates, convergencia, costo, Teorema 2.3.1, contraejemplo con razón $1/q$ | El exacto; casos a mano; 600 instancias con $\lvert R_i\rvert=1$ | 14 de 15 (la otra es equivalente) |
+| `probar_recocido.py` | 21 | Presupuesto de distintas, reinicio, mejor vista, aceptación de Metropolis, contraejemplo | El exacto; contadores de llamadas | 16 de 17 (la otra es equivalente) |
+| `probar_ruidoso.py` | 20 | Oráculo ruidoso, presupuesto, reparto uniforme y UCB1 | Casos con $p_c\in\{0,1\}$, cuentas exactas y la cota de Hoeffding | 17 de 17 |
+| `probar_eliminacion.py` | 24 | Rondas, factibilidad, consumo, eliminación sucesiva, cotas y la variante de temperatura | Tabla 2.1 del enunciado, cuentas a mano y fuerza bruta | — |
+| `probar_consultas_reales.py` | 17 | El adaptador: presupuesto antes de cada consulta, orden sin repetición, bloques, registro, subespacio de 243 | Un oráculo falso hecho con una instancia del simulador | — |
+| `probar_busqueda.py` | 18 | El notebook de la primera entrega, ejecutando sus celdas reales | Repetición del registro real; modelos de daño con óptimo por fuerza bruta | 13 de 13 |
+| `probar_busqueda_final.py` | 10 | Las celdas de `busqueda_final.ipynb`: presupuesto, misma elección que en el simulador, validación única, JSON | Los algoritmos del simulador sobre la misma instancia | — |
+| `probar_busqueda_recocido.py` | 10 | Las celdas de `busqueda_recocido.ipynb`: cada configuración se consulta una vez en las 100, misma elección que `recocido_sobre`, JSON | El recocido del simulador | — |
+| `probar_evaluacion.py` | 16 | Las celdas de `evaluacion.ipynb`: orden, una evaluación por configuración distinta, JSON inválidos, clonado de `main` o `entrega-final`, subida, `datos_prueba.json`, validez de los JSON reales | Oráculo, `ayudas`, `torch` y `git` falsos | 13 de 13 |
+| `probar_entrega.py` | 12 | `entrega.json` válido, casos inválidos con el error previsto y coherencia con el registro y los notebooks | — | — |
 
-**Pruebas del algoritmo** (`pruebas/probar_busqueda.py`). Ejecutan el código real del notebook de búsqueda contra oráculos falsos. `OraculoReplay` repite los aciertos de la corrida real. `OraculoModelo` usa un **modelo de daño** creado para estas pruebas, que no es el modelo común de la Definición 2.2.1 del enunciado: allí una regla se cumple si *alguna* opción elegida la satisface, y aquí se cumple si *ninguna* opción elegida la daña, con 8 opciones por ranura y 100 instancias, como en el oráculo real. El óptimo de referencia se calcula por fuerza bruta sobre las 32 768 configuraciones.
+«Errores deliberados detectados»: se introdujeron errores en una copia del código (por ejemplo, cambiar `<` por `<=` o quitar una condición) y se contó cuántos hacen fallar alguna prueba. Una mutación «equivalente» no cambia el comportamiento, así que ninguna prueba puede detectarla. «—» indica que no se hizo ese ejercicio.
 
-| Caso | Qué plantea | Resultado esperado |
-|---|---|---|
-| `Reproduccion` | Un oráculo falso repite los aciertos del registro real | Mismas 90 configuraciones en el mismo orden, fase 1 en `{3,7,3,1,3}`, subespacio de 48 y elegida `{0,5,0,2,3}` |
-| `ModeloSinInteraccion` | Cada ranura tiene una opción que no daña nada | Óptimo global: 100 de 100 |
-| `ModeloConInteraccion` | Dos opciones solo sirven juntas | La fase 1 queda en un óptimo local (29) y la fase 2 llega al óptimo global (45) |
-| `LimiteDeLaPoda` | La poda descarta las opciones del óptimo | Obtiene 35, menos que el óptimo (45): no hay garantía global |
-| `ReglasDeLaBusqueda` | Presupuesto, tope, temperatura, validación y determinismo | Cada config se evalúa una vez, se respeta la cota $E$, la temperatura solo cambia si supera la tolerancia, se valida una vez y dos corridas dan lo mismo |
+Además: la sección 6 de `evaluacion.ipynb` reprodujo en otra sesión de Colab, sin caché, la validación de la primera entrega (17.2 %, diferencia +0.0 %).
 
-Para comprobar que estas pruebas sirven, se introdujeron 13 errores deliberados en una copia del notebook, y las pruebas detectaron los 13. Verifican la lógica del algoritmo, no qué tan buena es la configuración en el oráculo real.
+**Limitación de las pruebas de los notebooks:** usan oráculos falsos con resultado conocido. Verifican la lógica (presupuesto, elección, registro, archivos), no qué tan buena es la configuración en el oráculo real.
 
 ### 5.2 Errores conocidos
 
 - **No reiniciar la sesión después de la celda 1** deja `transformers` a medio actualizar y la carga del modelo falla. Solución: reiniciar la sesión y ejecutar todo.
-- **La cuota gratuita de GPU de Colab** puede agotarse durante la búsqueda. En la corrida entregada se agotó durante la evaluación 85 de 90. Ver la §4.2.
-- **La celda 1 de `busqueda.ipynb` no detecta una instalación previa.** Con *Ejecutar todo* reinstala, lo que cuesta unos minutos, y `git clone` avisa que la carpeta existe; ambas cosas son inofensivas. La de `evaluacion.ipynb` sí lo detecta.
-- **Lotes de distinto tamaño** pueden cambiar levemente las salidas en fp16. Por eso `lote=32` y `presupuesto=64_000_000` quedan fijos en los dos notebooks.
-- **Una GPU distinta de la T4** o versiones distintas de las librerías pueden mover el resultado de validación en 1 o 2 instancias.
+- **La cuota gratuita de GPU de Colab** puede agotarse a mitad de una corrida. Ver la §4.2.
+- **Dos notebooks a la vez sobre la misma caché** pueden pisarse al guardar `oraculo_cache.json`. Correr `busqueda_final.ipynb` y `busqueda_recocido.ipynb` uno después del otro.
+- **La celda 1 de `busqueda.ipynb` no detecta una instalación previa.** Con *Ejecutar todo* reinstala, lo que cuesta unos minutos; es inofensivo.
+- **Lotes de distinto tamaño** pueden cambiar levemente las salidas en fp16. Por eso `lote=32` y `presupuesto=64_000_000` quedan fijos en todos los notebooks.
+- **Una GPU distinta de la T4** o versiones distintas de las librerías pueden mover un resultado en 1 o 2 instancias.
+- **«Generadas»** en `busqueda_final.ipynb` cuenta los pares pedidos al oráculo, incluidos los que salieron de la caché; los minutos de GPU sí reflejan el costo real.
+- **Tiempos de `medir_tiempo.py`:** dependen de la máquina; lo que se compara con la teoría es la forma del crecimiento, no los segundos.
 
 ### 5.3 Supuestos
 
-- Para buscar se usan solo las 100 instancias de `busqueda`. `oraculo.validar` se llama **una sola vez**, sobre la configuración ya elegida, y no sirve para escoger entre candidatas.
-- `oraculo.py` se trata como caja negra: solo se usa su API pública y la información de las trazas.
+- Para buscar se usan solo las 100 instancias de `busqueda`. `oraculo.validar` se llama **una sola vez por configuración ya elegida**, y no sirve para escoger entre candidatas.
+- `oraculo.py` se trata como caja negra: solo se usa su API pública y las trazas.
 - La validación tiene la misma distribución que la búsqueda. El test privado trae familias de restricciones nuevas, así que su resultado puede ser distinto.
-- **La configuración entregada es la mejor observada, no un óptimo garantizado.**
-  - La poda es empírica: una opción descartada podría rendir más en otro contexto.
-  - Con $n = 100$, configuraciones separadas por 1 o 2 aciertos no se distinguen estadísticamente. Cerca de la cima hubo una con 17, una con 16 y cuatro con 15.
+- Los parámetros libres del simulador ($\rho=30$, probabilidad por regla 0.2, 2 a 3 reglas por instancia) se calibraron para que el óptimo de la instancia base sea único y no trivial; están en `modelo.py`.
+- Las configuraciones elegidas son las mejores observadas, no óptimos garantizados: con $n = 100$, configuraciones separadas por 1 o 2 aciertos no se distinguen estadísticamente.
 
-### 5.4 Componentes aún no desarrollados
+### 5.4 Limitaciones
 
-- **Algoritmo exacto** (backtracking con poda) y su función de complejidad $T(n)$: semanas 5–6.
-- **Heurística con cota de calidad** demostrada: semanas 7–8.
-- **Experimentación y variantes**: semanas 9–11. Algunas posibles:
-  - ampliar el subespacio en `rol` y `estrategia`, porque las salidas aún empiezan con un preámbulo fijo que hace fallar `first_word` y `startend`;
-  - comparar métodos (haz, recocido);
-  - medir el tamaño de muestra.
-- **Simulador sintético** del modelo del enunciado, para probar los algoritmos sin GPU y con resultados esperados conocidos.
+- **El backtracking solo corre en el simulador** (§3.6.1).
+- **Una sola corrida por algoritmo en el oráculo real.** La comparación entre algoritmos con muchas semillas está en el simulador (`comparar_presupuesto.py`, `comparar_recocido.py`).
+- **Las candidatas de la Parte 2 vienen de la primera búsqueda.** Ningún algoritmo de `busqueda_final.ipynb` puede elegir fuera de las 243, y su orden pesa en los empates de la eliminación sucesiva.
+- **El presupuesto es chico frente a la dificultad.** Con brechas de 1 a 3 aciertos entre las mejores, ninguna cota de la Parte 2 da una garantía con $B=1\,944$; el resultado se juzga por la medición.

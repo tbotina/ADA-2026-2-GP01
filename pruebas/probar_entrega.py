@@ -142,8 +142,10 @@ class Coherencia(unittest.TestCase):
 
     def test_notebook_evaluacion(self):
         fuente = "\n".join("".join(c["source"]) for c in leer_notebook("evaluacion.ipynb")["cells"])
-        self.assertIn('ENTREGA = "entrega.json"', fuente)
-        registrada = re.search(r'"config": (\{.*?\})', fuente)
+        self.assertIn('(BASE / "entrega.json")', fuente)
+        self.assertIn('(BASE / "entregas").glob("*.json")', fuente)
+        # La primera registrada es la de coordenadas, que es la de entrega.json de la primera entrega.
+        registrada = re.search(r'"coordenadas": \{\s*"config": (\{.*?\})', fuente)
         self.assertEqual(json.loads(registrada.group(1)), self.config)
 
 
