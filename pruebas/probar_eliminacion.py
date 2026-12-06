@@ -208,6 +208,14 @@ class Temperatura(unittest.TestCase):
         self.assertEqual((t.opciones[:5], t.requisitos, t.rho), (base.opciones, base.requisitos, base.rho))
         self.assertEqual(t, con_temperatura(base, semilla=1))
 
+    def test_la_semilla_del_experimento_no_copia_la_categoria_1(self):
+        # Con la misma semilla que `generar`, la temperatura repetiría las 3 primeras opciones de la
+        # categoría 1; el experimento de la variante usa otra semilla para evitarlo.
+        for semilla in range(30):
+            base = generar((4, 3, 3, 2, 2), 150, 30, semilla)
+            self.assertEqual(con_temperatura(base, semilla).opciones[-1], base.opciones[0][:3])
+            self.assertNotEqual(con_temperatura(base, 1000 + semilla).opciones[-1], base.opciones[0][:3])
+
     def test_nunca_empeora_el_optimo(self):
         base = instancia_base()
         for semilla in range(5):

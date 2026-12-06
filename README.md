@@ -78,7 +78,7 @@ El recocido partió de la configuración de la primera entrega y recorrió 40 co
 | `notebooks/resultados_recocido/` | Las 40 configuraciones que evaluó el recocido, su registro de consultas y la comparación | Grupo |
 | `notebooks/evaluacion.ipynb` | Carga todos los `entrega.json` y los evalúa sin editar nada | Grupo |
 | `experimentos/` | Un script por experimento, con semillas fijas; datos en `experimentos/resultados/` | Grupo |
-| `pruebas/` | 12 suites, 210 pruebas, sin GPU | Grupo |
+| `pruebas/` | 12 suites, 213 pruebas, sin GPU | Grupo |
 | `figuras/` | Figuras del informe y de este README | Grupo |
 | `MANUAL_TECNICO.md` | Manual técnico | Grupo |
 | `oraculo.py`, `ayudas.py`, `datos_visibles.json` | Oráculo (caja negra), utilidades y datos del curso | Curso |
@@ -101,7 +101,7 @@ pip install pandas
 for f in pruebas/probar_*.py; do python "$f" || echo "FALLÓ: $f"; done
 ```
 
-Las 210 pruebas deben terminar en `OK`. Comparan cada algoritmo con un resultado conocido:
+Las 213 pruebas deben terminar en `OK`. Comparan cada algoritmo con un resultado conocido:
 - el backtracking, con la fuerza bruta;
 - la heurística y el recocido, con el backtracking;
 - la Parte 2, con casos sin azar y con las cotas teóricas;

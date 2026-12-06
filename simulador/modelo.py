@@ -174,6 +174,9 @@ def con_temperatura(instancia, semilla, niveles=NIVELES_TEMPERATURA, prob_regla=
     cuyas opciones satisfacen cada regla con probabilidad `prob_regla`, como las demás. Con la
     instancia base queda $|C| = 144 \\cdot 3 = 432$. Como la cobertura es una unión, agregar una
     categoría nunca empeora el óptimo.
+
+    La `semilla` debe ser distinta de la que generó la instancia: con la misma, el flujo de números
+    al azar se repite y las opciones nuevas copian las primeras de la categoría 1.
     """
     azar = random.Random(semilla)
     temperatura = tuple(sum(1 << r for r in range(instancia.rho) if azar.random() < prob_regla)

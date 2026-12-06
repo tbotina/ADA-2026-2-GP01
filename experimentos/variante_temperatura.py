@@ -5,7 +5,8 @@ Mide tres cosas:
 1. Rondas, factibilidad y consumo de la eliminación sucesiva con y sin temperatura, en el simulador
    (|C| = 144 y 432, n = 150) y en el oráculo real (|C| = 243 y 729, n = 100).
 2. El efecto sobre el backtracking de la Parte 1: nodos, podas y óptimo en 30 instancias generadas
-   con los parámetros de la base, antes y después de agregar la temperatura.
+   con los parámetros de la base (semillas 0 a 29), antes y después de agregar la temperatura
+   (semillas 1000 a 1029, distintas de las de la instancia).
 3. El efecto sobre la Parte 2: con el mismo número de consultas por configuración, con qué
    frecuencia el reparto uniforme y la eliminación sucesiva identifican c* en 144 y en 432
    configuraciones (100 semillas, ruido ε = δ = 0.05).
@@ -34,6 +35,7 @@ from simulador.ruidoso import (OraculoRuidoso, consumo, cota_karnin, cota_unifor
 
 RESULTADOS = RAIZ / "experimentos" / "resultados"
 SEMILLAS_BT = 30
+SEMILLA_TEMPERATURA = 1000  # desplazamiento de la semilla de la temperatura en la parte 2
 SEMILLAS = 100
 EPSILON = DELTA = 0.05
 POR_BRAZO = (10, 20, 50, 100)
@@ -69,7 +71,10 @@ def parte_backtracking():
     filas = []
     for semilla in range(SEMILLAS_BT):
         base = generar(K_BASE, N_BASE, RHO_BASE, semilla)
-        for variante, instancia in (("sin temperatura", base), ("con temperatura", con_temperatura(base, semilla))):
+        # La temperatura usa otra semilla: con la misma de `generar`, sus 3 opciones copiarían las 3
+        # primeras de la categoría 1 (ambas salen del mismo flujo de números al azar).
+        temperatura = con_temperatura(base, SEMILLA_TEMPERATURA + semilla)
+        for variante, instancia in (("sin temperatura", base), ("con temperatura", temperatura)):
             t0 = time.perf_counter()
             r = backtracking(instancia)
             filas.append({"semilla": semilla, "variante": variante, "C": instancia.tamano_espacio,

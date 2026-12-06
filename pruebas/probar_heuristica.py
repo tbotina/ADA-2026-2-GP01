@@ -191,6 +191,26 @@ class PropiedadesGenerales(unittest.TestCase):
             self.assertEqual(r.evaluaciones, r.pasadas * sum(instancia.k))
             self.assertLessEqual(r.evaluaciones, 4 * instancia.m * instancia.K)
 
+    def test_cota_de_pasadas_de_la_proposicion_6(self):
+        """Desde una configuración completa converge en a lo sumo n+1 pasadas; desde ninguna opción,
+        en a lo sumo n+2, porque la primera pasada cambia todas las categorías aunque no mejore."""
+        azar = random.Random(36)
+        for instancia in self.instancias(37, 300):
+            inicial = tuple(azar.randrange(kj) for kj in instancia.k)
+            r = busqueda_local(instancia, inicial, max_pasadas=instancia.n + 1)
+            self.assertTrue(r.convergio)
+            r = busqueda_local(instancia, max_pasadas=instancia.n + 2)
+            self.assertTrue(r.convergio)
+
+    def test_desde_ninguna_opcion_n_mas_1_no_alcanza(self):
+        # n = 1: la instancia exige las reglas {a, b}; la categoría 1 tiene {} y {a}, y la 2 solo {b}.
+        # Pasada 1: la categoría 1 empata en 0 y toma {}; la 2 toma {b}; sigue en 0 aciertos.
+        # Pasada 2: la categoría 1 pasa a {a} y resuelve la instancia. Pasada 3: no cambia nada.
+        instancia = Instancia(opciones=((0b00, 0b01), (0b10,)), requisitos=(0b11,), rho=2)
+        r = busqueda_local(instancia)
+        self.assertEqual((r.aciertos, r.config, r.pasadas, r.convergio), (1, (1, 0), 3, True))
+        self.assertFalse(busqueda_local(instancia, max_pasadas=instancia.n + 1).convergio)
+
     def test_es_determinista(self):
         instancia = instancia_base()
         self.assertEqual(busqueda_local(instancia), busqueda_local(instancia))

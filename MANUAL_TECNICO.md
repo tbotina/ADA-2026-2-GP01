@@ -76,7 +76,7 @@ ADA-2026-2-GP01/
 │   ├── resultados_recocido/            registro, consultas y comparación del recocido
 │   └── evaluacion.ipynb                carga todos los entrega.json y los evalúa
 ├── experimentos/                       un script por experimento; resultados en experimentos/resultados/*.csv
-├── pruebas/                            12 suites, 210 pruebas (sin GPU)
+├── pruebas/                            12 suites, 213 pruebas (sin GPU)
 ├── figuras/                            figuras del informe y del README
 ├── README.md · MANUAL_TECNICO.md
 └── oraculo.py · ayudas.py · datos_visibles.json · proyecto_oraculo.ipynb · README_curso.md   (del curso)
@@ -207,7 +207,7 @@ def visitar(j, cubiertas):
 - `busqueda_local(instancia, inicial=None, max_pasadas=10)`: recorre las categorías; en cada una fija las demás, prueba todas sus opciones y se queda con la mejor (en empate, la actual). Para cuando una pasada no cambia nada. Devuelve `Resultado(aciertos, config, pasadas, evaluaciones, convergio)`.
 - `voraz(instancia)`: una sola pasada desde ninguna opción elegida (`SIN_OPCION`); es el algoritmo del Teorema 2.3.1.
 - `aciertos_parcial` evalúa configuraciones con categorías sin elegir.
-- Costo: $O(I\,mK\,n\rho)$, con a lo sumo $n+1$ pasadas.
+- Costo: $O(I\,mK\,n\rho)$, con a lo sumo $n+1$ pasadas desde una configuración completa y $n+2$ desde ninguna opción.
 
 **Recocido simulado** (`recocido.py`, variante del exacto).
 
@@ -449,7 +449,8 @@ Cada script se ejecuta desde la raíz con `python experimentos/<script>.py`, usa
 | `comparar_heuristica.py` | Búsqueda local y voraz frente al exacto; Teorema 2.3.1 en 300 instancias; contraejemplo | `heuristica_vs_exacto.csv` | — |
 | `comparar_recocido.py` | Recocido frente a la búsqueda local con reinicios al mismo presupuesto; calibración de temperaturas; contraejemplo | `recocido_vs_local.csv`, `recocido_calibracion.csv`, `figuras/recocido_contraejemplo.png` | matplotlib |
 | `comparar_presupuesto.py` | Reparto uniforme, UCB1 y eliminación sucesiva con el mismo $B$, 100 semillas por $B$, con ruido | `presupuesto.csv`, `figuras/presupuesto.png` | matplotlib |
-| `variante_temperatura.py` | Efecto de agregar la temperatura como categoría: rondas, nodos del exacto e identificación | `temperatura_rondas.csv`, `temperatura_backtracking.csv`, `temperatura_identificacion.csv` | — |
+| `sensibilidad_parte2.py` | Cuánto dependen las frecuencias de `comparar_presupuesto.py` del orden de la lista (desempate) y del muestreo (instancias comunes o independientes); unos 6 min | `sensibilidad_parte2.csv` | — |
+| `variante_temperatura.py` | Efecto de agregar la temperatura como categoría: rondas, nodos del exacto (la temperatura con semillas distintas de las de la instancia) e identificación | `temperatura_rondas.csv`, `temperatura_backtracking.csv`, `temperatura_identificacion.csv` | — |
 | `figuras/generar_curva.py` | Curva de la búsqueda por coordenadas desde el registro | `figuras/curva_busqueda.png` | matplotlib |
 
 ### 4.5 Pruebas
@@ -464,7 +465,7 @@ O todas a la vez (requiere pandas para 4 de ellas):
 for f in pruebas/probar_*.py; do python "$f" || echo "FALLÓ: $f"; done
 ```
 
-Las 12 suites suman **210 pruebas**, terminan en pocos segundos y todas deben terminar en `OK`.
+Las 12 suites suman **213 pruebas**, terminan en pocos segundos y todas deben terminar en `OK`.
 
 ## 5. Validación y límites
 
@@ -474,10 +475,10 @@ Las 12 suites suman **210 pruebas**, terminan en pocos segundos y todas deben te
 |---|---|---|---|---|
 | `probar_simulador.py` | 20 | Modelo, generador, contraejemplo y reducción desde 3-SAT | Casos a mano, una fórmula insatisfacible y una implementación independiente | — |
 | `probar_exacto.py` | 21 | El backtracking da el óptimo, la cota es válida, cuenta de nodos, el peor caso se alcanza | Fuerza bruta; poda calculada a mano nodo por nodo | 19 de 19 |
-| `probar_heuristica.py` | 21 | Búsqueda local y voraz: empates, convergencia, costo, Teorema 2.3.1, contraejemplo con razón $1/q$ | El exacto; casos a mano; 600 instancias con $\lvert R_i\rvert=1$ | 14 de 15 (la otra es equivalente) |
+| `probar_heuristica.py` | 23 | Búsqueda local y voraz: empates, convergencia, costo, Teorema 2.3.1, contraejemplo con razón $1/q$ | El exacto; casos a mano; 600 instancias con $\lvert R_i\rvert=1$ | 14 de 15 (la otra es equivalente) |
 | `probar_recocido.py` | 21 | Presupuesto de distintas, reinicio, mejor vista, aceptación de Metropolis, contraejemplo | El exacto; contadores de llamadas | 16 de 17 (la otra es equivalente) |
 | `probar_ruidoso.py` | 20 | Oráculo ruidoso, presupuesto, reparto uniforme y UCB1 | Casos con $p_c\in\{0,1\}$, cuentas exactas y la cota de Hoeffding | 17 de 17 |
-| `probar_eliminacion.py` | 24 | Rondas, factibilidad, consumo, eliminación sucesiva, cotas y la variante de temperatura | Tabla 2.1 del enunciado, cuentas a mano y fuerza bruta | — |
+| `probar_eliminacion.py` | 25 | Rondas, factibilidad, consumo, eliminación sucesiva, cotas y la variante de temperatura | Tabla 2.1 del enunciado, cuentas a mano y fuerza bruta | — |
 | `probar_consultas_reales.py` | 17 | El adaptador: presupuesto antes de cada consulta, orden sin repetición, bloques, registro, subespacio de 243 | Un oráculo falso hecho con una instancia del simulador | — |
 | `probar_busqueda.py` | 18 | El notebook de la primera entrega, ejecutando sus celdas reales | Repetición del registro real; modelos de daño con óptimo por fuerza bruta | 13 de 13 |
 | `probar_busqueda_final.py` | 10 | Las celdas de `busqueda_final.ipynb`: presupuesto, misma elección que en el simulador, validación única, JSON | Los algoritmos del simulador sobre la misma instancia | — |
