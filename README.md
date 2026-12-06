@@ -7,7 +7,7 @@ Análisis y Diseño de Algoritmos · 2026-B · Universidad de Caldas
 | **Subproyecto** | 1 — Proyecto Oráculo: configuración de prompt con un oráculo |
 | **Grupo** | ADAG1 |
 | **Integrante** | Tania Botina |
-| **Versión** | Entrega final (9 de diciembre de 2026), rama `main` |
+| **Versión** | Entrega final (6 de diciembre de 2026), rama `main` |
 | **Repositorio** | https://github.com/tbotina/ADA-2026-2-GP01 (fork de [JuManoel/ADA-2026-2-GP01](https://github.com/JuManoel/ADA-2026-2-GP01)) |
 
 El problema es elegir, entre 32 768 combinaciones de instrucciones (5 ranuras con 8 opciones cada una) y 3 temperaturas, la configuración de prompt que hace que un modelo de lenguaje cumpla más restricciones de formato. El enunciado lo estudia en dos partes:

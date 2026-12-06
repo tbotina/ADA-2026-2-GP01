@@ -5,7 +5,7 @@
 | **Curso** | Análisis y Diseño de Algoritmos · 2026-B · Universidad de Caldas |
 | **Subproyecto** | 1 — Proyecto Oráculo: configuración de prompt con un oráculo |
 | **Grupo** | ADAG1 · **Integrante:** Tania Botina |
-| **Versión** | Entrega final (9 de diciembre de 2026), rama `main` de https://github.com/tbotina/ADA-2026-2-GP01 |
+| **Versión** | Entrega final (6 de diciembre de 2026), rama `main` de https://github.com/tbotina/ADA-2026-2-GP01 |
 
 Este manual explica cómo está construida la solución y cómo reproducir cada resultado. El planteamiento formal, las demostraciones (NP-dureza, función de eficiencia del exacto, cotas de la heurística y de la Parte 2) y la discusión de los experimentos están en el informe. Para una vista rápida del repositorio, ver el [README](README.md). La versión del manual de la primera entrega está en el historial de git (commit `1a38f38`).
 
