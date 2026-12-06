@@ -71,7 +71,9 @@ ADA-2026-2-GP01/
 │   ├── busqueda.ipynb                  búsqueda por coordenadas (primera entrega), con salidas
 │   ├── registro_evaluaciones.csv       las 90 configuraciones que evaluó esa búsqueda
 │   ├── busqueda_final.ipynb            reparto uniforme, UCB1, eliminación sucesiva y su variante sobre el oráculo real
+│   ├── resultados_busqueda_final/      comparacion.csv y un registro de consultas por algoritmo
 │   ├── busqueda_recocido.ipynb         recocido simulado sobre el oráculo real
+│   ├── resultados_recocido/            registro, consultas y comparación del recocido
 │   └── evaluacion.ipynb                carga todos los entrega.json y los evalúa
 ├── experimentos/                       un script por experimento; resultados en experimentos/resultados/*.csv
 ├── pruebas/                            12 suites, 210 pruebas (sin GPU)
@@ -365,13 +367,17 @@ Son los mismos algoritmos del simulador, sin copiar código: el notebook los imp
 | Algoritmo | Configuración | `busqueda` (100) | Validación (87) | Consultas | Minutos de GPU |
 |---|---|---|---|---|---|
 | Coordenadas (primera entrega) | (0,5,0,2,3), 0.0 | 0.170 | 0.172 | 90 evaluaciones × 100 | ≈ 280 |
-| Reparto uniforme | (1,5,3,1,3), 0.0 | *pendiente (NB final §8)* | *pendiente* | 1 944 de 1 944 | 77.7 |
-| UCB1 | (3,7,3,1,3), 0.0 | 0.140 (de la caché; confirmar en §8) | *pendiente* | 1 944 de 1 944 | 20.3 |
-| Eliminación sucesiva | (0,5,0,2,3), 0.0 | 0.170 (de la caché; confirmar en §8) | 0.172 | 1 621 de 1 944 | 99.2 |
-| Elim. sucesiva con temperatura | *pendiente* | *pendiente* | *pendiente* | de 5 832 | *pendiente* |
-| Recocido simulado | *pendiente* | *pendiente* | *pendiente* | ≤ 4 000 | *pendiente* |
+| Reparto uniforme | (1,5,3,1,3), 0.0 | 0.130 | 0.115 | 1 944 de 1 944 | 77.7 |
+| UCB1 | (3,7,3,1,3), 0.0 | 0.140 | 0.138 | 1 944 de 1 944 | 20.3 |
+| Eliminación sucesiva | (0,5,0,2,3), 0.0 | 0.170 | 0.172 | 1 621 de 1 944 | 99.2 |
+| Elim. sucesiva con temperatura | (0,5,0,2,3), 0.0 | 0.170 | 0.172 | 5 741 de 5 832 | más de 87, en dos sesiones |
+| Recocido simulado | (0,5,0,2,3), 0.0 | 0.170 | 0.172 | 4 000 de 4 000 (40 configuraciones) | 64.2 |
 
-El `entrega.json` de la raíz conserva la configuración de la primera entrega salvo que algún algoritmo nuevo logre al menos 20 de 100 en `busqueda` (regla fijada antes de las corridas; ver el informe). En el test privado del curso, la configuración de la primera entrega obtuvo 0.160, el 79.7 % del máximo teórico (0.201).
+Búsqueda y validación son la medición final de `busqueda_final.ipynb` (sección 8), fuera del presupuesto. La variante con temperatura se cortó por la cuota de Colab y se terminó en otra sesión; en la final, 0.0 y 0.3 empataron con 17 de 100 y ganó 0.0 por el desempate. Los registros de consultas y `comparacion.csv` están en `notebooks/resultados_busqueda_final/`.
+
+El recocido (`busqueda_recocido.ipynb`) mide cada configuración en las 100 de `busqueda`, así que su valor es exacto y no hay medición final aparte. Hizo 42 propuestas, aceptó 10 empeoramientos y no reinició; 4 de sus 40 configuraciones salieron de la caché. Devolvió la inicial: (7,7,0,2,3) también resolvió 17 de 100, pero en un empate se conserva la primera vista. Sus registros (`registro_recocido.csv`, `consultas_recocido.csv`, `comparacion_recocido.csv`) están en `notebooks/resultados_recocido/`.
+
+El `entrega.json` de la raíz conserva la configuración de la primera entrega salvo que algún algoritmo nuevo logre al menos 20 de 100 en `busqueda` (regla fijada antes de las corridas; ver el informe). Ningún algoritmo nuevo llegó a 20, así que la raíz no cambia. En el test privado del curso, la configuración de la primera entrega obtuvo 0.160, el 79.7 % del máximo teórico (0.201).
 
 ## 4. Uso
 
@@ -383,7 +389,7 @@ El `entrega.json` de la raíz conserva la configuración de la primera entrega s
 
 **Entrada:** los JSON de `entregas/` y `entrega.json`, tomados del repositorio. Los datos de prueba son las 87 instancias de validación; si se deja un `datos_prueba.json` con el formato de `datos_visibles.json`, se evalúa ese archivo en su lugar. Los datos privados del curso no pasan por este notebook: la profesora evalúa los JSON aparte.
 
-**Tiempo:** unos 3 min por cada configuración distinta (hoy son a lo sumo 5, porque la eliminación sucesiva y `coordenadas` coinciden con la raíz).
+**Tiempo:** unos 3 min por cada configuración distinta. Son 3 (coordenadas, uniforme y UCB1), porque las dos eliminaciones sucesivas, el recocido y la raíz repiten la configuración de la primera entrega.
 
 **Salida esperada** (sección 2 y la primera fila de la sección 4):
 
@@ -403,8 +409,8 @@ Todas las configuraciones coinciden con las registradas.
 | Notebook | Qué produce | GPU sin caché | Requisito |
 |---|---|---|---|
 | `busqueda.ipynb` | `entrega.json`, `registro_evaluaciones.csv` | ≈ 4.7 h | — |
-| `busqueda_final.ipynb` | `uniforme.json`, `ucb1.json`, `eliminacion_sucesiva.json`, `eliminacion_sucesiva_temperatura.json`, registros de consultas y `comparacion.csv` | ≈ 3.3 h para los tres primeros algoritmos en la corrida de diciembre (parte salió de la caché); la variante con temperatura, *pendiente* | `registro_evaluaciones.csv` (lo trae el repositorio) |
-| `busqueda_recocido.ipynb` | `recocido.json` y sus registros | ≤ 2 h | El mismo `entrega.json` de la raíz (lo comprueba un `assert`) |
+| `busqueda_final.ipynb` | `uniforme.json`, `ucb1.json`, `eliminacion_sucesiva.json`, `eliminacion_sucesiva_temperatura.json`, registros de consultas y `comparacion.csv` | ≈ 3.3 h para los tres primeros algoritmos en la corrida de diciembre (parte salió de la caché) y más de 1.5 h la variante con temperatura, repartida en dos sesiones por el corte de la cuota | `registro_evaluaciones.csv` (lo trae el repositorio) |
+| `busqueda_recocido.ipynb` | `recocido.json` y sus registros | ≈ 1 h (64 min medidos) | El mismo `entrega.json` de la raíz (lo comprueba un `assert`) |
 
 En los tres: los mismos pasos 1–3 de la §4.1; la celda 2 pide autorizar Google Drive, donde están la caché y la carpeta `MyDrive/oraculo_adag1/`. Los JSON se descargan al final y se copian a `entregas/` del repositorio.
 

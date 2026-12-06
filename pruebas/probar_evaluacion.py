@@ -153,12 +153,13 @@ def correr_notebook(locales=None, remotos=None, subidos=None):
 
 
 def completas(raiz=PRIMERA):
-    """Los seis JSON por algoritmo más el de la raíz; la eliminación sucesiva repite la primera."""
+    """Los seis JSON por algoritmo más el de la raíz. Como en la corrida real, las dos eliminaciones
+    sucesivas (con y sin temperatura) y el recocido eligieron la configuración de la primera entrega."""
     return {
-        "entregas/recocido.json": entrega(config(0, 5, 0, 1, 3)),
+        "entregas/recocido.json": entrega(PRIMERA),
         "entregas/ucb1.json": entrega(UCB1),
         "entregas/coordenadas.json": entrega(PRIMERA),
-        "entregas/eliminacion_sucesiva_temperatura.json": entrega(config(0, 5, 0, 2, 3, temperatura=0.3)),
+        "entregas/eliminacion_sucesiva_temperatura.json": entrega(PRIMERA),
         "entregas/uniforme.json": entrega(UNIFORME),
         "entregas/eliminacion_sucesiva.json": entrega(PRIMERA),
         "entrega.json": entrega(raiz),
@@ -181,7 +182,7 @@ class TodasLasEntregas(unittest.TestCase):
     def test_cada_configuracion_distinta_se_valida_una_vez(self):
         claves = [tuple(c[r] for r in RANURAS) + (c["temperatura"],) for c in self.oraculo.validaciones]
         self.assertEqual(len(claves), len(set(claves)))
-        self.assertEqual(len(claves), 5)  # 7 archivos: la eliminación sucesiva y la raíz repiten la primera
+        self.assertEqual(len(claves), 3)  # 7 archivos: las eliminaciones sucesivas, el recocido y la raíz repiten la primera
         self.assertEqual(self.oraculo.validaciones[0], PRIMERA)
         self.assertEqual(self.oraculo.evaluaciones, [])
 
@@ -192,12 +193,13 @@ class TodasLasEntregas(unittest.TestCase):
             self.assertEqual((fila.aciertos, fila.instancias), (aciertos_falsos(c, 87), 87))
             self.assertEqual(fila.temperatura, c["temperatura"])
         filas = self.ns["TABLA"].set_index("entrega")
-        self.assertEqual(filas.loc["eliminacion_sucesiva", "precision"], filas.loc["coordenadas", "precision"])
+        for repetida in ("eliminacion_sucesiva", "eliminacion_sucesiva_temperatura", "recocido", "entrega.json (raíz)"):
+            self.assertEqual(filas.loc[repetida, "precision"], filas.loc["coordenadas", "precision"])
 
     def test_fallos_por_familia(self):
         familias = self.ns["FAMILIAS"]
         self.assertEqual(list(familias.columns), list(self.ns["PRIMERO"].values()))
-        self.assertEqual(len(familias.columns), 5)
+        self.assertEqual(len(familias.columns), 3)  # una columna por configuración distinta
         for k, r in self.ns["RESULTADOS"].items():
             self.assertEqual(familias[self.ns["PRIMERO"][k]].sum(), len(r.trazas))
 
@@ -206,6 +208,10 @@ class TodasLasEntregas(unittest.TestCase):
         self.assertTrue(comparacion.loc["coordenadas", "config_igual"])
         self.assertTrue(comparacion.loc["entrega.json (raíz)", "config_igual"])
         self.assertTrue(comparacion.loc["uniforme", "config_igual"])
+        self.assertTrue(comparacion.loc["eliminacion_sucesiva_temperatura", "config_igual"])
+        self.assertTrue(comparacion.loc["recocido", "config_igual"])
+        self.assertEqual(comparacion.loc["recocido", "validacion_registrada"], 0.172)
+        self.assertEqual(comparacion.loc["ucb1", "validacion_registrada"], 0.138)
         self.assertEqual(comparacion.loc["coordenadas", "validacion_registrada"], 0.172)
         self.assertIn("coinciden con las registradas", self.ns["_salida"])
 

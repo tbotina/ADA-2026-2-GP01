@@ -1,0 +1,12 @@
+{
+ "grupo": "ADAG1",
+ "config": {
+  "rol": 3,
+  "estrategia": 7,
+  "formato": 3,
+  "estilo": 1,
+  "cierre": 3,
+  "temperatura": 0.0
+ },
+ "semana": 2
+}
