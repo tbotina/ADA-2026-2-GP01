@@ -1,4 +1,4 @@
-"""Pruebas del recocido simulado (variante de la Parte 1): solo biblioteca estándar.
+"""Pruebas del recocido simulado (variante de la búsqueda local): solo biblioteca estándar.
 
 La referencia es el backtracking (`simulador/exacto.py`), ya probado contra la fuerza bruta. El
 recocido es aleatorio, pero con semilla fija: cada prueba fija la semilla y comprueba propiedades

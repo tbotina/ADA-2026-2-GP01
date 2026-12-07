@@ -5,7 +5,7 @@
 | **Curso** | Análisis y Diseño de Algoritmos · 2026-B · Universidad de Caldas |
 | **Subproyecto** | 1 — Proyecto Oráculo: configuración de prompt con un oráculo |
 | **Grupo** | ADAG1 · **Integrante:** Tania Botina |
-| **Versión** | Entrega final (6 de diciembre de 2026), rama `main` de https://github.com/tbotina/ADA-2026-2-GP01 |
+| **Versión** | Entrega final (7 de diciembre de 2026), rama `main` de https://github.com/tbotina/ADA-2026-2-GP01 |
 
 Este manual explica cómo está construida la solución y cómo reproducir cada resultado. El planteamiento formal, las demostraciones (NP-dureza, función de eficiencia del exacto, cotas de la heurística y de la Parte 2) y la discusión de los experimentos están en el informe. Para una vista rápida del repositorio, ver el [README](README.md). La versión del manual de la primera entrega está en el historial de git (commit `1a38f38`).
 
@@ -40,12 +40,12 @@ La celda 1 de cada notebook instala las **dependencias**:
 
 | Componente | Versión usada | Para qué |
 |---|---|---|
-| Python | ≥ 3.8; probado con 3.12.6 en Windows 11 | Todo lo de esta sección |
+| Python | ≥ 3.9 (`busqueda.ipynb` une diccionarios con el operador de unión, nuevo en 3.9, y `probar_busqueda.py` ejecuta esa celda); probado con 3.12.6 en Windows 11 | Todo lo de esta sección |
 | Biblioteca estándar | — | `simulador/`, `busqueda/`, 8 de las 12 suites de pruebas y los experimentos sin figura |
 | pandas | 2.2.3 | Las 4 suites que ejecutan celdas de los notebooks |
 | matplotlib | 3.9.2 | Las figuras de `experimentos/` y `figuras/generar_curva.py` |
 
-No hace falta GPU, Colab ni `oraculo.py`. En Windows, si la consola no muestra bien los caracteres como `→`, ejecutar con `PYTHONIOENCODING=utf-8`.
+Las dos dependencias externas están en `requirements.txt` (`pip install -r requirements.txt`). No hace falta GPU, Colab ni `oraculo.py`. En Windows, si la consola no muestra bien los caracteres como `→`, ejecutar con `PYTHONIOENCODING=utf-8`.
 
 ## 2. Arquitectura
 
@@ -57,12 +57,12 @@ ADA-2026-2-GP01/
 │   ├── uniforme.json · ucb1.json       reparto uniforme y su variante UCB1
 │   ├── eliminacion_sucesiva.json       eliminación sucesiva
 │   ├── eliminacion_sucesiva_temperatura.json   su variante con la temperatura como categoría
-│   └── recocido.json                   recocido simulado, variante del exacto
+│   └── recocido.json                   recocido simulado, variante de la búsqueda local
 ├── simulador/                          modelo común del enunciado y algoritmos (sin GPU)
 │   ├── modelo.py                       instancias, Acc, generador con semilla, fuerza bruta, reducción desde 3-SAT
 │   ├── exacto.py                       backtracking con poda por cota superior (Parte 1)
 │   ├── heuristica.py                   búsqueda local por coordenadas y voraz (Parte 1)
-│   ├── recocido.py                     recocido simulado (variante de la Parte 1)
+│   ├── recocido.py                     recocido simulado (variante de la búsqueda local)
 │   ├── instancias.py                   contraejemplo del enunciado, generalizado
 │   └── ruidoso.py                      oráculo ruidoso con presupuesto B, reparto uniforme, UCB1, eliminación sucesiva y cotas (Parte 2)
 ├── busqueda/
@@ -76,9 +76,9 @@ ADA-2026-2-GP01/
 │   ├── resultados_recocido/            registro, consultas y comparación del recocido
 │   └── evaluacion.ipynb                carga todos los entrega.json y los evalúa
 ├── experimentos/                       un script por experimento; resultados en experimentos/resultados/*.csv
-├── pruebas/                            12 suites, 213 pruebas (sin GPU)
+├── pruebas/                            12 suites, 216 pruebas (sin GPU)
 ├── figuras/                            figuras del informe y del README
-├── README.md · MANUAL_TECNICO.md
+├── README.md · MANUAL_TECNICO.md · requirements.txt
 └── oraculo.py · ayudas.py · datos_visibles.json · proyecto_oraculo.ipynb · README_curso.md   (del curso)
 ```
 
@@ -125,7 +125,7 @@ flowchart LR
 | Búsqueda por coordenadas en dos fases | Heurística, caso base | `notebooks/busqueda.ipynb` | — (las pruebas usan oráculos falsos) | Sí | `entregas/coordenadas.json` y `entrega.json` |
 | Backtracking con poda | Parte 1, exacto | `simulador/exacto.py` | Sí | **No** (§3.6.1) | — |
 | Búsqueda local por coordenadas y voraz | Parte 1, heurística | `simulador/heuristica.py` | Sí | La versión real es la de `busqueda.ipynb` | — |
-| Recocido simulado | Variante del exacto | `simulador/recocido.py` | Sí | Sí | `entregas/recocido.json` |
+| Recocido simulado | Variante de la búsqueda local | `simulador/recocido.py` | Sí | Sí | `entregas/recocido.json` |
 | Reparto uniforme | Parte 2, Alg. 2.4.1 | `simulador/ruidoso.py` | Sí | Sí | `entregas/uniforme.json` |
 | UCB1 | Variante del reparto uniforme | `simulador/ruidoso.py` | Sí | Sí | `entregas/ucb1.json` |
 | Eliminación sucesiva | Parte 2, Alg. 2.4.2 | `simulador/ruidoso.py` | Sí | Sí | `entregas/eliminacion_sucesiva.json` |
@@ -161,7 +161,7 @@ flowchart LR
 | `instancia_base(semilla=2026)` | → `Instancia` | La del enunciado: $k=(4,3,3,2,2)$, $\lvert C\rvert=144$, $n=150$, $\rho=30$. Con la semilla 2026 el óptimo es 73 en $(3,1,1,0,0)$, único |
 | `reglas_de(instancia, config)` | → entero | $S(c)$: la unión de las reglas de las opciones elegidas |
 | `resuelve(instancia, config, i)` | → bool | Si la configuración cubre todas las reglas de la instancia `i` |
-| `aciertos(instancia, config)` | → entero | Instancias resueltas; `precision` divide entre $n$. Cuesta $O(n\rho)$ |
+| `aciertos(instancia, config)` | → entero | Instancias resueltas; `precision` divide entre $n$. Cuesta $O((m+n)\rho)$: $m$ uniones para $S(c)$ y $n$ contenciones |
 | `configuraciones(instancia)` | → iterador | Las $\lvert C\rvert$ configuraciones en orden lexicográfico |
 | `fuerza_bruta(instancia)` | → `(aciertos, config)` | Óptimo exacto evaluando todo; es la referencia de las pruebas. En empate, la primera en orden lexicográfico |
 | `con_temperatura(instancia, semilla, niveles=3)` | → `Instancia` | Variante del enunciado: agrega la temperatura como una categoría más; $\lvert C\rvert$ pasa de 144 a 432 |
@@ -207,9 +207,9 @@ def visitar(j, cubiertas):
 - `busqueda_local(instancia, inicial=None, max_pasadas=10)`: recorre las categorías; en cada una fija las demás, prueba todas sus opciones y se queda con la mejor (en empate, la actual). Para cuando una pasada no cambia nada. Devuelve `Resultado(aciertos, config, pasadas, evaluaciones, convergio)`.
 - `voraz(instancia)`: una sola pasada desde ninguna opción elegida (`SIN_OPCION`); es el algoritmo del Teorema 2.3.1.
 - `aciertos_parcial` evalúa configuraciones con categorías sin elegir.
-- Costo: $O(I\,mK\,n\rho)$, con a lo sumo $n+1$ pasadas desde una configuración completa y $n+2$ desde ninguna opción.
+- Costo: $O(I\,mK(m+n)\rho)$, que es $O(I\,mKn\rho)$ si $n\ge m$, con a lo sumo $n+1$ pasadas desde una configuración completa y $n+2$ desde ninguna opción.
 
-**Recocido simulado** (`recocido.py`, variante del exacto).
+**Recocido simulado** (`recocido.py`, variante de la búsqueda local).
 
 - `recocido_sobre(valor, k, semilla, evaluaciones, inicial=None, ...)` recibe la **función objetivo** como parámetro, así que el mismo código corre sobre el simulador (`recocido`) y sobre el oráculo real (`busqueda_recocido.ipynb`).
 - Vecino: cambiar la opción de una sola categoría, al azar. Aceptación de Metropolis: un vecino peor en $\Delta$ aciertos se acepta con probabilidad $e^{\Delta/T}$.
@@ -217,7 +217,7 @@ def visitar(j, cubiertas):
 - El presupuesto $E$ cuenta **configuraciones distintas**: una repetida sale de una memoria sin costo, como en la caché del oráculo real.
 - Si en $5\sum_j(k_j-1)$ propuestas seguidas no aparece ninguna configuración nueva, salta a una al azar (`ESTANCAMIENTO`).
 - Termina al gastar $E$ o al ver todo el espacio; devuelve la mejor vista: `Resultado(aciertos, config, evaluaciones, pasos, peores_aceptados, reinicios)`.
-- Costo: $O(P\,m + E\,n\rho)$, con $P\le 50E$ propuestas.
+- Costo: $O(P\,m + E\,(m+n)\rho)$, con $P\le 50E$ propuestas.
 
 ### 3.5 Parte 2: oráculo ruidoso y algoritmos con presupuesto (`ruidoso.py`)
 
@@ -241,7 +241,7 @@ Todos devuelven `Resultado(elegida, estimaciones, consultas, tiradas)`.
 
 #### 3.6.1 Por qué el backtracking no corre aquí
 
-La cota $\mathrm{UB}$ necesita $U_{>j}$, la unión de las reglas que satisface cada opción. El oráculo real no muestra esas reglas (y `oraculo.py` se trata como caja negra), así que la cota no se puede calcular. Sin cota, el backtracking es la búsqueda exhaustiva: $32\,768$ configuraciones a unos 3 min cada una, unos 68 días de GPU. Su variante, el recocido simulado, solo necesita el valor de una configuración, y esa sí corre.
+La cota $\mathrm{UB}$ necesita $U_{>j}$, la unión de las reglas que satisface cada opción. El oráculo real no muestra esas reglas (y `oraculo.py` se trata como caja negra), así que la cota no se puede calcular. Sin cota, el backtracking es la búsqueda exhaustiva: $32\,768$ configuraciones a unos 3 min cada una, unos 68 días de GPU. El recocido simulado, la variante de la búsqueda local, solo necesita el valor de una configuración, y esa sí corre.
 
 #### 3.6.2 Adaptador `busqueda/consultas.py`
 
@@ -446,10 +446,12 @@ Cada script se ejecuta desde la raíz con `python experimentos/<script>.py`, usa
 |---|---|---|---|
 | `medir_nodos.py` | Nodos que visita la poda frente al árbol completo, al crecer $m$ y $K$ | `nodos_poda.csv`, `figuras/nodos_poda.png` | matplotlib |
 | `medir_tiempo.py` | Tiempo frente a tamaño en $m$, $K$, $n$ y $\rho$, comparado con $T=\Theta(N\,n\,\rho)$; unos 4.5 min. Con `--solo-figura` redibuja desde el CSV | `tiempo_crecimiento.csv`, `figuras/tiempo_crecimiento.png` | matplotlib |
+| `medir_tiempo_piezas.py` | Tiempo de cada pieza nueva (búsqueda local, recocido, reparto uniforme, UCB1, eliminación sucesiva y variante de temperatura) en 5 a 7 tamaños, comparado con su $T(n)$; unos 5 min. Con `--solo-figura` redibuja desde el CSV | `tiempo_piezas.csv`, `figuras/tiempo_piezas.png` | matplotlib |
 | `comparar_heuristica.py` | Búsqueda local y voraz frente al exacto; Teorema 2.3.1 en 300 instancias; contraejemplo | `heuristica_vs_exacto.csv` | — |
 | `comparar_recocido.py` | Recocido frente a la búsqueda local con reinicios al mismo presupuesto; calibración de temperaturas; contraejemplo | `recocido_vs_local.csv`, `recocido_calibracion.csv`, `figuras/recocido_contraejemplo.png` | matplotlib |
 | `comparar_presupuesto.py` | Reparto uniforme, UCB1 y eliminación sucesiva con el mismo $B$, 100 semillas por $B$, con ruido | `presupuesto.csv`, `figuras/presupuesto.png` | matplotlib |
 | `sensibilidad_parte2.py` | Cuánto dependen las frecuencias de `comparar_presupuesto.py` del orden de la lista (desempate) y del muestreo (instancias comunes o independientes); unos 6 min | `sensibilidad_parte2.csv` | — |
+| `significancia_parte2.py` | Intervalos de Wilson y pruebas pareadas por semilla (McNemar sobre la identificación, signos sobre el arrepentimiento) entre UCB1 y el reparto uniforme y entre la eliminación sucesiva y UCB1; lee `presupuesto.csv`, menos de 1 s | `significancia_parte2.csv` | — |
 | `variante_temperatura.py` | Efecto de agregar la temperatura como categoría: rondas, nodos del exacto (la temperatura con semillas distintas de las de la instancia) e identificación | `temperatura_rondas.csv`, `temperatura_backtracking.csv`, `temperatura_identificacion.csv` | — |
 | `figuras/generar_curva.py` | Curva de la búsqueda por coordenadas desde el registro | `figuras/curva_busqueda.png` | matplotlib |
 
@@ -465,7 +467,7 @@ O todas a la vez (requiere pandas para 4 de ellas):
 for f in pruebas/probar_*.py; do python "$f" || echo "FALLÓ: $f"; done
 ```
 
-Las 12 suites suman **213 pruebas**, terminan en pocos segundos y todas deben terminar en `OK`.
+Las 12 suites suman **216 pruebas**, terminan en pocos segundos y todas deben terminar en `OK`.
 
 ## 5. Validación y límites
 
@@ -475,10 +477,10 @@ Las 12 suites suman **213 pruebas**, terminan en pocos segundos y todas deben te
 |---|---|---|---|---|
 | `probar_simulador.py` | 20 | Modelo, generador, contraejemplo y reducción desde 3-SAT | Casos a mano, una fórmula insatisfacible y una implementación independiente | — |
 | `probar_exacto.py` | 21 | El backtracking da el óptimo, la cota es válida, cuenta de nodos, el peor caso se alcanza | Fuerza bruta; poda calculada a mano nodo por nodo | 19 de 19 |
-| `probar_heuristica.py` | 23 | Búsqueda local y voraz: empates, convergencia, costo, Teorema 2.3.1, contraejemplo con razón $1/q$ | El exacto; casos a mano; 600 instancias con $\lvert R_i\rvert=1$ | 14 de 15 (la otra es equivalente) |
+| `probar_heuristica.py` | 25 | Búsqueda local y voraz: empates, convergencia, costo, configuraciones iniciales inválidas, Teorema 2.3.1, contraejemplo con razón $1/q$ | El exacto; casos a mano; 600 instancias con $\lvert R_i\rvert=1$ | 14 de 15 (la otra es equivalente) |
 | `probar_recocido.py` | 21 | Presupuesto de distintas, reinicio, mejor vista, aceptación de Metropolis, contraejemplo | El exacto; contadores de llamadas | 16 de 17 (la otra es equivalente) |
 | `probar_ruidoso.py` | 20 | Oráculo ruidoso, presupuesto, reparto uniforme y UCB1 | Casos con $p_c\in\{0,1\}$, cuentas exactas y la cota de Hoeffding | 17 de 17 |
-| `probar_eliminacion.py` | 25 | Rondas, factibilidad, consumo, eliminación sucesiva, cotas y la variante de temperatura | Tabla 2.1 del enunciado, cuentas a mano y fuerza bruta | — |
+| `probar_eliminacion.py` | 26 | Rondas, factibilidad, consumo, eliminación sucesiva, cotas y la variante de temperatura | Tabla 2.1 del enunciado, cuentas a mano y fuerza bruta | — |
 | `probar_consultas_reales.py` | 17 | El adaptador: presupuesto antes de cada consulta, orden sin repetición, bloques, registro, subespacio de 243 | Un oráculo falso hecho con una instancia del simulador | — |
 | `probar_busqueda.py` | 18 | El notebook de la primera entrega, ejecutando sus celdas reales | Repetición del registro real; modelos de daño con óptimo por fuerza bruta | 13 de 13 |
 | `probar_busqueda_final.py` | 10 | Las celdas de `busqueda_final.ipynb`: presupuesto, misma elección que en el simulador, validación única, JSON | Los algoritmos del simulador sobre la misma instancia | — |
@@ -509,11 +511,11 @@ Además: la sección 6 de `evaluacion.ipynb` reprodujo en otra sesión de Colab,
 - `oraculo.py` se trata como caja negra: solo se usa su API pública y las trazas.
 - La validación tiene la misma distribución que la búsqueda. El test privado trae familias de restricciones nuevas, así que su resultado puede ser distinto.
 - Los parámetros libres del simulador ($\rho=30$, probabilidad por regla 0.2, 2 a 3 reglas por instancia) se calibraron para que el óptimo de la instancia base sea único y no trivial; están en `modelo.py`.
-- Las configuraciones elegidas son las mejores observadas, no óptimos garantizados: con $n = 100$, configuraciones separadas por 1 o 2 aciertos no se distinguen estadísticamente.
+- Las configuraciones elegidas son las mejores observadas, no óptimos garantizados: con $n = 100$, configuraciones separadas por menos de unos 8 aciertos no se distinguen estadísticamente.
 
 ### 5.4 Limitaciones
 
 - **El backtracking solo corre en el simulador** (§3.6.1).
 - **Una sola corrida por algoritmo en el oráculo real.** La comparación entre algoritmos con muchas semillas está en el simulador (`comparar_presupuesto.py`, `comparar_recocido.py`).
-- **Las candidatas de la Parte 2 vienen de la primera búsqueda.** Ningún algoritmo de `busqueda_final.ipynb` puede elegir fuera de las 243, y su orden pesa en los empates de la eliminación sucesiva.
+- **Las candidatas de la Parte 2 vienen de la primera búsqueda.** Ningún algoritmo de `busqueda_final.ipynb` puede elegir fuera de las 243, y su orden pesa en los empates de la eliminación sucesiva. Construirlas costó 8 800 pares de `busqueda` (88 configuraciones × 100), unas 4.5 veces $B$, que no se cargan a $B$.
 - **El presupuesto es chico frente a la dificultad.** Con brechas de 1 a 3 aciertos entre las mejores, ninguna cota de la Parte 2 da una garantía con $B=1\,944$; el resultado se juzga por la medición.

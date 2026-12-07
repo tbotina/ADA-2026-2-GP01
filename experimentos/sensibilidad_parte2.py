@@ -3,8 +3,8 @@
 `comparar_presupuesto.py` compara los tres algoritmos con dos elecciones que no son del algoritmo:
 
 1. **Orden de la lista.** Los tres desempatan a favor de la primera configuración de la lista, y
-   c* = (3,1,1,0,0) está en la posición 124 de 144. Aquí se repite la comparación con la lista en
-   orden original, invertido (c* en la posición 19) y al azar (una permutación por semilla).
+   c* = (3,1,1,0,0) está en el índice 124 de 144 (desde 0; es la 125). Aquí se repite la comparación
+   con la lista en orden original, invertida (c* en el índice 19) y al azar (una permutación por semilla).
 2. **Muestreo.** El reparto uniforme y UCB1 consultan cada configuración en instancias al azar,
    con reemplazo e independientes entre configuraciones; la eliminación sucesiva evalúa a todas las
    sobrevivientes de una ronda en las mismas instancias, sin reemplazo. Para separar el efecto del

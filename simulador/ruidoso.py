@@ -45,7 +45,11 @@ class OraculoRuidoso:
         Semilla del azar del oráculo (instancia elegida y ruido).
     epsilon, delta:
         Ruido de generación: probabilidad de fallar una instancia resuelta ($\\varepsilon$) y de
-        acertar una no resuelta ($\\delta$).
+        acertar una no resuelta ($\\delta$). Como $p_c = \\delta + (1 - \\varepsilon - \\delta)\\,\\mathrm{Acc}(c)$,
+        el modelo del informe pide $\\varepsilon + \\delta < 1$: así $p_c$ crece con la precisión y $c^*$
+        sigue siendo la mejor. Con $\\varepsilon + \\delta \\ge 1$ todas valen lo mismo o el orden se invierte.
+        No se rechaza porque las pruebas usan $\\varepsilon = \\delta = 1$ para comprobar el ruido de forma
+        determinista; ningún experimento lo hace (todos usan $0.05$).
     """
 
     def __init__(self, instancia, presupuesto, semilla, epsilon=0.0, delta=0.0):

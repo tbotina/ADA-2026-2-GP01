@@ -211,6 +211,20 @@ class PropiedadesGenerales(unittest.TestCase):
         self.assertEqual((r.aciertos, r.config, r.pasadas, r.convergio), (1, (1, 0), 3, True))
         self.assertFalse(busqueda_local(instancia, max_pasadas=instancia.n + 1).convergio)
 
+    def test_rechaza_una_opcion_negativa(self):
+        # Sin la validación, −1 se leería como la última opción de la categoría.
+        for inicial in [(-1, 0, 0, 0, 0), (0, 0, 0, 0, -1)]:
+            with self.assertRaises(ValueError):
+                busqueda_local(instancia_base(), inicial)
+
+    def test_rechaza_una_opcion_que_no_existe(self):
+        # (9, …) pasaba sin error, porque la categoría 0 se recorre antes de evaluar su valor inicial.
+        for inicial in [(9, 0, 0, 0, 0), (0, 0, 0, 0, 2)]:
+            with self.assertRaises(ValueError):
+                busqueda_local(instancia_base(), inicial)
+        # SIN_OPCION sí es válida en cualquier categoría.
+        self.assertEqual(busqueda_local(instancia_base(), (SIN_OPCION, 0, 0, 0, 0)).aciertos, 73)
+
     def test_es_determinista(self):
         instancia = instancia_base()
         self.assertEqual(busqueda_local(instancia), busqueda_local(instancia))

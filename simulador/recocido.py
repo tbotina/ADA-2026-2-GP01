@@ -1,5 +1,5 @@
 """
-recocido.py — recocido simulado sobre el modelo común: variante de la Parte 1 (§2.5).
+recocido.py — recocido simulado sobre el modelo común: variante de la búsqueda local (Parte 1, §2.5).
 
     from simulador.modelo import instancia_base
     from simulador.recocido import recocido

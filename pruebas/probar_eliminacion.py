@@ -37,6 +37,17 @@ class Espia(OraculoRuidoso):
 
 
 class Rondas(unittest.TestCase):
+    def test_totales_de_control_de_la_guia(self):
+        # Guía de la segunda entrega: sobre las 32 768 configuraciones con n0 = 1 y n = 100 el
+        # consumo es 280 376; con las tres temperaturas (98 304 configuraciones), 841 428.
+        # Desde la ronda 7 (2^7 > 100) cada sobreviviente se evalúa en las 100 instancias.
+        for tamano, total, R in ((32_768, 280_376, 15), (98_304, 841_428, 16)):
+            plan = rondas(tamano, n0=1, n=100)
+            self.assertEqual((consumo(tamano, 1, 100), len(plan)), (total, R))
+            self.assertEqual([x.instancias for x in plan], [2 ** r for r in range(7)] + [100] * (R - 7))
+            self.assertFalse(factible(tamano, 1, 100))
+            self.assertLessEqual(total, tamano * min(R, 7 + 2))  # Proposición 14, con r0 = 7
+
     def test_reproduce_la_tabla_2_1(self):
         plan = rondas(144, n0=1, n=150)
         self.assertEqual([(x.configuraciones, x.instancias, x.consultas) for x in plan],

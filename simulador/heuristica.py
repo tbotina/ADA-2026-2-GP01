@@ -50,7 +50,7 @@ def busqueda_local(instancia, inicial=None, max_pasadas=10):
     Returns
     -------
     `Resultado(aciertos, config, pasadas, evaluaciones, convergio)`. `evaluaciones` cuenta las
-    llamadas a la función objetivo, cada una de costo $O(n\\rho)$. En empate se conserva la
+    llamadas a la función objetivo, cada una de costo $O((m+n)\\rho)$. En empate se conserva la
     opción actual; si no la hay, se toma la de menor índice. Así el resultado es determinista.
     """
     if max_pasadas < 1:
@@ -60,6 +60,10 @@ def busqueda_local(instancia, inicial=None, max_pasadas=10):
     else:
         if len(inicial) != instancia.m:
             raise ValueError(f"la configuración tiene {len(inicial)} categorías; se esperan {instancia.m}")
+        # Como en `aciertos` y en el recocido: un índice negativo se leería como la última opción.
+        for j, o in enumerate(inicial):
+            if o is not SIN_OPCION and not 0 <= o < len(instancia.opciones[j]):
+                raise ValueError(f"la opción {o} no existe en la categoría {j}")
         actual = list(inicial)
 
     evaluaciones = 0

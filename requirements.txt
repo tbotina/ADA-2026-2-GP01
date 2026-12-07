@@ -1,0 +1,5 @@
+# Dependencias externas del simulador, los experimentos y las pruebas (Python 3.9 o superior).
+# El simulador y 8 de las 12 suites de pruebas solo usan la biblioteca estándar.
+# Los notebooks corren en Google Colab e instalan sus propias dependencias en la celda 1.
+pandas==2.2.3       # las 4 suites que ejecutan celdas de los notebooks
+matplotlib==3.9.2   # las figuras de experimentos/ y figuras/generar_curva.py
