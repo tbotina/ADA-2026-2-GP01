@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from simulador.exacto import backtracking, nodos_peor_caso  # noqa: E402
 from simulador.modelo import (Instancia, con_temperatura, configuraciones, fuerza_bruta, generar,  # noqa: E402
-                              instancia_base)
+                              instancia_base, resuelve)
 from simulador.ruidoso import (OraculoRuidoso, PresupuestoAgotado, complejidad_h2, consumo,  # noqa: E402
                                cota_karnin, cota_uniforme, eliminacion_sucesiva, factible,
                                n0_para_presupuesto, rondas)
@@ -179,6 +179,32 @@ class Algoritmo(unittest.TestCase):
     def test_un_solo_brazo(self):
         r = eliminacion_sucesiva(OraculoRuidoso(instancia_base(), 0, 1), [(0, 0, 0, 0, 0)], n0=1)
         self.assertEqual((r.elegida, r.consultas), ((0, 0, 0, 0, 0), 0))
+
+    def test_regla1_termina_en_un_optimo_de_una_ranura(self):
+        # Sin ruido, los aciertos de la Regla 1 son exactos. Se parte de pocas candidatas para que
+        # la ganadora de las rondas no sea ya el óptimo y la Regla 1 tenga que mejorarla.
+        instancia = instancia_base()
+        opciones = tuple(len(o) for o in instancia.opciones)
+        brazos = [c for c in configuraciones(instancia) if c[0] == 0 and c[1] == 0]
+        sin = eliminacion_sucesiva(OraculoRuidoso(instancia, 10 ** 6, 1), brazos, n0=1, semilla=3)
+        o, traza = OraculoRuidoso(instancia, 10 ** 6, 1), []
+        con = eliminacion_sucesiva(o, brazos, n0=1, semilla=3, opciones=opciones, traza=traza)
+        exacto = {c: sum(1 for i in range(instancia.n) if resuelve(instancia, c, i)) for c in configuraciones(instancia)}
+        # Las rondas son las mismas; la Regla 1 parte de su ganadora y nunca baja.
+        self.assertEqual(traza[0], (sin.elegida, exacto[sin.elegida]))
+        self.assertGreater(exacto[con.elegida], exacto[sin.elegida])
+        # Ningún cambio de una sola ranura sube.
+        for j, k in enumerate(opciones):
+            for v in range(k):
+                vecina = con.elegida[:j] + (v,) + con.elegida[j + 1:]
+                self.assertLessEqual(exacto[vecina], exacto[con.elegida])
+        # Cada configuración se mide una sola vez, en las n instancias, y se cuenta en el presupuesto.
+        self.assertEqual(len({c for c, _ in traza}), len(traza))
+        self.assertTrue(all(a == exacto[c] for c, a in traza))
+        self.assertEqual(con.consultas, sin.consultas + instancia.n * len(traza))
+        self.assertEqual(con.consultas, o.consultas)
+        # Sin `opciones` el algoritmo es el entregado.
+        self.assertEqual(sin, eliminacion_sucesiva(OraculoRuidoso(instancia, 10 ** 6, 1), brazos, n0=1, semilla=3))
 
 
 class Cotas(unittest.TestCase):

@@ -213,7 +213,7 @@ def n0_para_presupuesto(tamano, presupuesto, n):
     return n0
 
 
-def eliminacion_sucesiva(oraculo, brazos, n0=None, semilla=0):
+def eliminacion_sucesiva(oraculo, brazos, n0=None, semilla=0, opciones=None, traza=None):
     """Alg. 2.4.2: rondas con el doble de instancias, conservando la mejor mitad.
 
     En cada ronda se sortean $n_r$ instancias **distintas**, las mismas para todas las
@@ -221,8 +221,17 @@ def eliminacion_sucesiva(oraculo, brazos, n0=None, semilla=0):
     en empate pasa la primera de la lista. Si `n0` es `None`, se usa el mayor que cabe en el
     presupuesto restante del oráculo (versión de presupuesto fijo).
 
+    Regla 1 (sustentación individual): si `opciones` trae cuántos índices tiene cada ranura, al
+    salir de la última ronda la ganadora se mide en las `oraculo.n` instancias y se prueba cambiar
+    el índice de **una sola ranura**. Si los aciertos sobre las `oraculo.n` instancias suben, se
+    acepta el cambio y se vuelve a probar desde la nueva ganadora; termina cuando ningún cambio de
+    una ranura sube. Cada configuración se mide una sola vez. Con `opciones=None` no se aplica y
+    el algoritmo es el entregado. Si `traza` es una lista, recibe `(config, aciertos)` de cada
+    configuración medida por la Regla 1, en el orden en que se midió.
+
     Consultas: `consumo(len(brazos), n0, n)`, que es $O(|C| \\log |C|)$ si la ronda final cabe en
-    $n$. Cómputo: lo mismo más ordenar las sobrevivientes, $O(|C| \\log |C|)$ por ronda.
+    $n$, más $n\\,(1 + \\sum_j (k_j - 1))$ por cada pasada de la Regla 1. Cómputo: lo mismo más
+    ordenar las sobrevivientes, $O(|C| \\log |C|)$ por ronda.
     """
     if not brazos:
         raise ValueError("no hay configuraciones candidatas")
@@ -243,7 +252,33 @@ def eliminacion_sucesiva(oraculo, brazos, n0=None, semilla=0):
             tiradas[b] += ronda.instancias
         usadas += ronda.consultas
         vivas = sorted(vivas, key=lambda b: (-estimaciones[b], b))[:max(1, len(vivas) // 2)]
-    return Resultado(brazos[vivas[0]], estimaciones, usadas, tiradas)
+    elegida = brazos[vivas[0]]
+    if opciones is not None:
+        # Regla 1: al salir de la última ronda, cambios de una sola ranura medidos en las n instancias.
+        todas = range(oraculo.n)
+        medidas = {elegida: sum(oraculo.consultar_lote(elegida, todas))}
+        usadas += oraculo.n
+        if traza is not None:
+            traza.append((elegida, medidas[elegida]))
+        mejoro = True
+        while mejoro:
+            mejoro = False
+            for j, k in enumerate(opciones):
+                for v in range(k):
+                    vecina = elegida[:j] + (v,) + elegida[j + 1:]
+                    # Una ya medida no puede subir: no superó a una ganadora que desde entonces solo mejoró.
+                    if vecina in medidas:
+                        continue
+                    medidas[vecina] = sum(oraculo.consultar_lote(vecina, todas))
+                    usadas += oraculo.n
+                    if traza is not None:
+                        traza.append((vecina, medidas[vecina]))
+                    if medidas[vecina] > medidas[elegida]:
+                        elegida, mejoro = vecina, True
+                        break
+                if mejoro:
+                    break
+    return Resultado(elegida, estimaciones, usadas, tiradas)
 
 
 # Cotas de error, para contrastar con lo medido
