@@ -361,6 +361,7 @@ Son los mismos algoritmos del simulador, sin copiar código: el notebook los imp
 | 4 | `medir = oraculo.validar`; `RESULTADOS` por configuración | Evalúa cada configuración **distinta** una sola vez sobre las 87 de validación (o sobre `datos_prueba.json` si existe). Tabla `TABLA` con una fila por archivo |
 | 5 | `FAMILIAS` | Fallos por familia de restricciones, una columna por configuración |
 | 6 | `REGISTRADO`, `COMPARACION` | Compara cada archivo con la configuración y la validación que registró su notebook de búsqueda; avisa si una configuración no coincide |
+| 7 | `RESUMEN`, `shutil.make_archive` | Guarda `resumen.json`, la tabla de la sección 4, la de la sección 5 y las trazas de cada configuración distinta en `resultados_ADAG1.zip`, y lo descarga |
 
 ### 3.7 Resultados sobre el oráculo real
 
@@ -387,7 +388,7 @@ El `entrega.json` de la raíz conserva la configuración de la primera entrega s
 2. Ejecutar la **celda 1** (unos 5 min) y luego *Entorno de ejecución ▸ Reiniciar sesión*.
 3. *Entorno de ejecución ▸ Ejecutar todo*. No hay que editar ninguna celda.
 
-**Entrada:** los JSON de `entregas/` y `entrega.json`, tomados del repositorio. Los datos de prueba son las 87 instancias de validación; si se deja un `datos_prueba.json` con el formato de `datos_visibles.json`, se evalúa ese archivo en su lugar. Los datos privados del curso no pasan por este notebook: la profesora evalúa los JSON aparte.
+**Entrada:** los JSON de `entregas/` y `entrega.json`, tomados del repositorio. Los datos de prueba son las 87 instancias de validación; si se deja un `datos_prueba.json` con el formato de `datos_visibles.json`, se evalúa ese archivo en su lugar. Al final, la sección 7 descarga `resultados_ADAG1.zip` con las tablas y las trazas. Los datos privados del curso no pasan por este notebook: la profesora evalúa los JSON aparte.
 
 **Tiempo:** unos 3 min por cada configuración distinta. Son 3 (coordenadas, uniforme y UCB1), porque las dos eliminaciones sucesivas, el recocido y la raíz repiten la configuración de la primera entrega.
 
@@ -485,7 +486,7 @@ Las 12 suites suman **216 pruebas**, terminan en pocos segundos y todas deben te
 | `probar_busqueda.py` | 18 | El notebook de la primera entrega, ejecutando sus celdas reales | Repetición del registro real; modelos de daño con óptimo por fuerza bruta | 13 de 13 |
 | `probar_busqueda_final.py` | 10 | Las celdas de `busqueda_final.ipynb`: presupuesto, misma elección que en el simulador, validación única, JSON | Los algoritmos del simulador sobre la misma instancia | — |
 | `probar_busqueda_recocido.py` | 10 | Las celdas de `busqueda_recocido.ipynb`: cada configuración se consulta una vez en las 100, misma elección que `recocido_sobre`, JSON | El recocido del simulador | — |
-| `probar_evaluacion.py` | 16 | Las celdas de `evaluacion.ipynb`: orden, una evaluación por configuración distinta, JSON inválidos, clonado de `main` o `entrega-final`, subida, `datos_prueba.json`, validez de los JSON reales | Oráculo, `ayudas`, `torch` y `git` falsos | 13 de 13 |
+| `probar_evaluacion.py` | 16 | Las celdas de `evaluacion.ipynb`: orden, una evaluación por configuración distinta, JSON inválidos, clonado de `main` o `entrega-final`, subida, `datos_prueba.json`, exportación del zip, validez de los JSON reales | Oráculo, `ayudas`, `torch` y `git` falsos | 13 de 13 |
 | `probar_entrega.py` | 12 | `entrega.json` válido, casos inválidos con el error previsto y coherencia con el registro y los notebooks | — | — |
 
 «Errores deliberados detectados»: se introdujeron errores en una copia del código (por ejemplo, cambiar `<` por `<=` o quitar una condición) y se contó cuántos hacen fallar alguna prueba. Una mutación «equivalente» no cambia el comportamiento, así que ninguna prueba puede detectarla. «—» indica que no se hizo ese ejercicio.

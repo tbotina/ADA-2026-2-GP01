@@ -4,7 +4,7 @@ falsos de `oraculo`, `ayudas`, `torch` y `transformers`, sin GPU ni Colab.
 El oráculo falso responde con una precisión que depende solo de la configuración, así que se sabe
 qué debe mostrar cada tabla. Se comprueba que se evalúan todos los JSON de `entregas/` y el de la
 raíz, en el orden del informe; que una configuración repetida se evalúa una sola vez; que los JSON
-inválidos se informan y no se evalúan; que sin `entregas/` local se clona el repositorio (y se pasa
+inválidos se informan y no se evalúan; que la sección 7 exporta y descarga los resultados; que sin `entregas/` local se clona el repositorio (y se pasa
 a `entrega-final` si `main` todavía no tiene la carpeta); que con `datos_prueba.json` se usa
 `evaluar` y no `validar`, y que los JSON reales del repositorio son válidos.
 
@@ -93,7 +93,8 @@ def instalar_modulos(registro):
     transformers = types.ModuleType("transformers")
     transformers.__version__ = "falso"
     colab = types.ModuleType("google.colab")
-    colab.files = SimpleNamespace(upload=lambda: registro["subir"]())
+    colab.files = SimpleNamespace(upload=lambda: registro["subir"](),
+                                  download=lambda ruta: registro.setdefault("descargas", []).append(ruta))
     sys.modules.update({"oraculo": oraculo, "ayudas": ayudas, "torch": torch, "transformers": transformers,
                         "google": types.ModuleType("google"), "google.colab": colab})
 
@@ -196,12 +197,26 @@ class TodasLasEntregas(unittest.TestCase):
         for repetida in ("eliminacion_sucesiva", "eliminacion_sucesiva_temperatura", "recocido", "entrega.json (raíz)"):
             self.assertEqual(filas.loc[repetida, "precision"], filas.loc["coordenadas", "precision"])
 
-    def test_fallos_por_familia(self):
+    def test_fallos_por_familia_y_exportacion(self):
         familias = self.ns["FAMILIAS"]
         self.assertEqual(list(familias.columns), list(self.ns["PRIMERO"].values()))
         self.assertEqual(len(familias.columns), 3)  # una columna por configuración distinta
         for k, r in self.ns["RESULTADOS"].items():
             self.assertEqual(familias[self.ns["PRIMERO"][k]].sum(), len(r.trazas))
+
+        # Sección 7: las tablas de las secciones 4 y 5 y las trazas se exportan y se descargan.
+        import zipfile
+        descargas = self.ns["_registro"]["descargas"]
+        self.assertEqual(len(descargas), 1)
+        with zipfile.ZipFile(descargas[0]) as z:
+            nombres = set(z.namelist())
+            resumen = json.loads(z.read("resumen.json"))
+        self.assertEqual(nombres, {"resumen.json", "precision_por_entrega.csv", "fallos_por_familia.csv",
+                                   "trazas_coordenadas.csv", "trazas_uniforme.csv", "trazas_ucb1.csv"})
+        self.assertEqual([e["entrega"] for e in resumen["entregas"]], ORDEN + ["raiz"])
+        for e in resumen["entregas"]:
+            self.assertEqual((e["aciertos"], e["instancias"]), (aciertos_falsos(e["config"], 87), 87))
+        self.assertTrue(resumen["evaluado_sobre"].startswith("validación"))
 
     def test_comparacion_con_lo_registrado(self):
         comparacion = self.ns["COMPARACION"].set_index("entrega")
@@ -281,6 +296,9 @@ class DatosDePrueba(unittest.TestCase):
         self.assertEqual(oraculo.evaluaciones, [(PRIMERA, 30, 1)])
         self.assertEqual(ns["TABLA"]["instancias"].iloc[0], 30)
         self.assertTrue(ns["COMPARACION"]["diferencia"].isna().all())
+        resumen = json.loads((ns["_trabajo"] / "resultados_ADAG1" / "resumen.json").read_text(encoding="utf-8"))
+        self.assertEqual(resumen["evaluado_sobre"], "datos_prueba.json (30 instancias)")
+        self.assertEqual(resumen["entregas"][0]["instancias"], 30)
 
 
 class ArchivosDelRepositorio(unittest.TestCase):

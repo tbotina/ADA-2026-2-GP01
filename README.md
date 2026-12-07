@@ -139,7 +139,7 @@ Cada script de `experimentos/` usa semillas fijas y vuelve a producir los mismos
 
 1. Entorno de ejecución ▸ Cambiar tipo de entorno ▸ **T4 GPU**.
 2. Ejecutar la celda 1 y luego Entorno de ejecución ▸ **Reiniciar sesión**.
-3. Entorno de ejecución ▸ **Ejecutar todo**.
+3. Entorno de ejecución ▸ **Ejecutar todo**. La última sección descarga `resultados_ADAG1.zip` con las tablas y las trazas.
 
 El notebook baja de este repositorio los JSON de `entregas/` y `entrega.json`, los valida y evalúa cada configuración distinta sobre las 87 instancias de validación, que hacen de conjunto de prueba del grupo. Al final compara cada resultado con el que registró su notebook de búsqueda. La evaluación sobre los datos privados la hace la profesora aparte, con los JSON.
 
